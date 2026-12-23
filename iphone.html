@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sara">
+<title>Sara Live</title>
+<style>
+:root{--bg:#0b0a10;--panel:#14121b;--panel2:#1e1a28;--line:#2c2738;--text:#f3eff8;--muted:#9c95ab;--rosa:#f0628a;--violeta:#8b6cf0;--ok:#3ddc97;--warn:#f5b83d;--err:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+[hidden]{display:none!important}
+#app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#stage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#2a1a3d 0%,var(--bg) 70%);height:56dvh;flex:none;transition:height .3s}
+body.chat-open #stage{height:32dvh}
+#avatarWrap{height:84%;display:flex;align-items:center;justify-content:center}
+#avatar{height:100%;width:auto;max-width:95vw}
+#cam{position:absolute;top:10px;right:10px;width:100px;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid var(--line);background:#000;display:none;z-index:3;transition:width .2s}
+#cam.big{width:170px}
+body.live #cam{display:block}
+.mirror{transform:scaleX(-1)}
+#topbar{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.pill{display:inline-flex;align-items:center;gap:7px;background:rgba(20,18,27,.75);border:1px solid var(--line);padding:5px 11px;border-radius:999px;font-size:13px;width:max-content}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}.dot.rosa{background:var(--rosa)}
+#liveBadge,#callBadge,#rpBadge{display:none;color:#fff;background:rgba(240,98,138,.85);border-color:transparent}
+#rpBadge{background:rgba(139,108,240,.85)}
+body.live #liveBadge,body.call #callBadge,body.rp #rpBadge{display:inline-flex}
+#subs{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);max-width:92%;background:rgba(0,0,0,.6);padding:7px 12px;border-radius:12px;font-size:15px;line-height:1.4;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:2}
+#subs.show{opacity:1}
+#controls{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:3}
+.ctl{width:50px;height:50px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:20px;display:inline-flex;align-items:center;justify-content:center;transition:background .2s,transform .1s}
+.ctl:active{transform:scale(.94)}
+.ctl.on{background:var(--rosa);border-color:var(--rosa)}
+.ctl.live{width:auto;padding:0 16px;border-radius:999px;font-size:16px;font-weight:600;gap:6px}
+#wake{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,10,16,.8);z-index:6;padding:14px}
+#wake.hidden{display:none}
+#wake .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:420px;text-align:center}
+#wake h2{margin:0 0 6px;font-size:20px}
+#wake p{color:var(--muted);line-height:1.45;font-size:14px;margin:6px 0}
+.bar{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:12px}
+#progBar{height:100%;width:0;background:linear-gradient(90deg,var(--rosa),var(--violeta));transition:width .3s}
+.linkbtn{color:var(--violeta);text-decoration:underline;font-size:14px;margin-top:6px}
+#chat{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--panel);border-top:1px solid var(--line)}
+#chat header{padding:8px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:600}
+#chat header small{color:var(--muted);font-weight:400;font-size:12px}
+#messages{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:9px 13px;border-radius:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.msg.user{align-self:flex-end;background:var(--rosa);color:#fff;border-bottom-right-radius:4px}
+.msg.sara{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
+.msg em{color:var(--muted)}.msg.user em{color:#ffe0ea}
+.evt{align-self:center;font-size:12px;color:var(--muted);text-align:center}
+.typing{align-self:flex-start;color:var(--muted);font-size:13px;font-style:italic}
+#composer{display:flex;gap:8px;padding:8px;border-top:1px solid var(--line);padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#input{flex:1;resize:none;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;max-height:110px}
+#input:focus{outline:none;border-color:var(--rosa)}
+.btn{background:var(--panel2);border:1px solid var(--line);padding:10px 14px;border-radius:12px;font-size:16px}
+.btn.primary{background:var(--rosa);border-color:var(--rosa);color:#fff;font-weight:600}
+.btn.big{font-size:17px;padding:12px 22px;margin-top:6px}
+.x{font-size:20px;padding:4px 8px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:0;width:94vw;max-height:88dvh}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog form{display:flex;flex-direction:column;max-height:88dvh;margin:0}
+.dlg-head,.dlg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dlg-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.dlg-head h2{margin:0;font-size:18px}
+.dlg-body{padding:6px 16px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dlg-body h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 6px}
+.dlg-body label{display:block;margin:10px 0;font-size:15px}
+.dlg-body input:not([type=checkbox]),.dlg-body select,.dlg-body textarea{display:block;width:100%;margin-top:5px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 11px;font:inherit;font-size:16px}
+.dlg-body input[type=range]{padding:0}
+.chk{display:flex!important;gap:10px;align-items:center}
+.chk input{width:22px;height:22px}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1}
+.hint{font-size:13px;color:var(--muted);line-height:1.45}
+.err{color:var(--err);font-size:14px;min-height:1em}
+#factsList{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+#factsList li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--panel2);padding:8px 10px;border-radius:10px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2a2436;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="stage">
+    <div id="topbar">
+      <span class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Cargando…</span></span>
+      <span class="pill" id="liveBadge">● LIVE · Sara te ve</span>
+      <span class="pill" id="callBadge">📞 Llamada</span>
+      <span class="pill" id="rpBadge">🎭 Roleplay</span>
+    </div>
+    <div id="avatarWrap">
+      <svg id="avatar" viewBox="0 0 400 460" role="img" aria-label="Sara">
+        <defs>
+          <clipPath id="eyeClip"><ellipse rx="20" ry="14"/></clipPath>
+          <clipPath id="mouthClip"><path id="mouthClipPath" d=""/></clipPath>
+        </defs>
+        <g id="bodyG">
+          <rect x="180" y="300" width="40" height="70" rx="16" fill="#eec3ad"/>
+          <path d="M55 460 C65 385 128 352 200 352 C272 352 335 385 345 460 Z" fill="#2b2140"/>
+          <path d="M168 354 Q200 398 232 354 Z" fill="#eec3ad"/>
+          <path d="M168 354 Q200 398 232 354" fill="none" stroke="#8b6cf0" stroke-width="3"/>
+        </g>
+        <g id="head">
+          <path d="M88 215 C78 92 158 58 200 60 C242 58 322 92 312 215 C320 305 302 365 272 388 L128 388 C98 365 80 305 88 215 Z" fill="#3b2433"/>
+          <ellipse cx="97" cy="228" rx="12" ry="20" fill="#eec3ad"/>
+          <ellipse cx="303" cy="228" rx="12" ry="20" fill="#eec3ad"/>
+          <ellipse cx="200" cy="215" rx="103" ry="122" fill="#f6d2bf"/>
+          <ellipse id="blushL" cx="146" cy="258" rx="17" ry="9" fill="#f07a9a" opacity="0.1"/>
+          <ellipse id="blushR" cx="254" cy="258" rx="17" ry="9" fill="#f07a9a" opacity="0.1"/>
+          <g id="eyeL" transform="translate(160 212)">
+            <ellipse rx="20" ry="14" fill="#fff"/>
+            <g clip-path="url(#eyeClip)"><g id="irisL"><circle r="10.5" fill="#7a52d6"/><circle r="5" fill="#1a1025"/><circle cx="-3.5" cy="-3.5" r="2.6" fill="#fff"/></g></g>
+            <path d="M-23 -1 Q0 -19 23 -1" fill="none" stroke="#2a1822" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+          <g id="eyeR" transform="translate(240 212)">
+            <ellipse rx="20" ry="14" fill="#fff"/>
+            <g clip-path="url(#eyeClip)"><g id="irisR"><circle r="10.5" fill="#7a52d6"/><circle r="5" fill="#1a1025"/><circle cx="-3.5" cy="-3.5" r="2.6" fill="#fff"/></g></g>
+            <path d="M-23 -1 Q0 -19 23 -1" fill="none" stroke="#2a1822" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+          <path id="browL" d="M138 180 Q160 168 182 177" stroke="#3b2433" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <path id="browR" d="M218 177 Q240 168 262 180" stroke="#3b2433" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <path d="M200 230 Q195 252 204 258" stroke="#d9a48e" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path id="mouth" d="" fill="#5a1b2c" stroke="#c0546e" stroke-width="2.5" stroke-linejoin="round"/>
+          <rect id="teeth" x="168" y="284" width="64" height="9" fill="#fff" clip-path="url(#mouthClip)" opacity="0"/>
+          <path d="M96 205 C98 112 168 80 214 86 C272 93 306 140 304 208 C288 162 258 136 224 128 C240 150 242 166 238 174 C206 140 160 132 128 150 C112 166 102 184 96 205 Z" fill="#3b2433"/>
+        </g>
+      </svg>
+    </div>
+    <video id="cam" playsinline muted autoplay></video>
+    <div id="subs"></div>
+    <div id="controls">
+      <button class="ctl live" id="btnLive" aria-label="Videollamada en directo">🎥 Live</button>
+      <button class="ctl" id="btnMic" aria-label="Micrófono o llamada de voz">🎙️</button>
+      <button class="ctl" id="btnFlip" aria-label="Cambiar de cámara">🔄</button>
+      <button class="ctl" id="btnRP" aria-label="Roleplay">🎭</button>
+      <button class="ctl" id="btnChat" aria-label="Ampliar chat">💬</button>
+      <button class="ctl" id="btnSettings" aria-label="Ajustes">⚙️</button>
+    </div>
+    <div id="wake">
+      <div class="card">
+        <h2>Sara está dormida 😴</h2>
+        <p>Funciona gratis en tu iPhone con IA de código abierto, sin claves. La primera vez descarga su modelo (<b id="wakeSize">≈1 GB</b>). Mejor con wifi.</p>
+        <button class="btn primary big" id="btnWake">✨ Despertar a Sara</button>
+        <div id="progWrap" hidden><div class="bar"><div id="progBar"></div></div><p id="progText" class="hint"></p></div>
+        <p class="err" id="wakeErr" aria-live="polite"></p>
+        <button class="linkbtn" id="btnWakeSettings" type="button">Elegir otro modelo o usar una API</button>
+      </div>
+    </div>
+  </section>
+  <section id="chat">
+    <header><span>Sara <small id="relLabel"></small></span><small id="engineLabel">Sara Live</small></header>
+    <div id="messages" aria-live="polite"></div>
+    <form id="composer">
+      <textarea id="input" rows="1" maxlength="2000" placeholder="Escribe a Sara…"></textarea>
+      <button class="btn primary" type="submit">Enviar</button>
+    </form>
+  </section>
+</div>
+
+<dialog id="settings">
+  <form id="settingsForm">
+    <div class="dlg-head"><h2>Ajustes de Sara</h2><button type="button" class="x" id="btnCloseSettings" aria-label="Cerrar">✕</button></div>
+    <div class="dlg-body">
+      <h3>Motor de IA</h3>
+      <label>Motor<select id="setEngine">
+        <option value="local">Local en el iPhone (gratis, código abierto, sin claves)</option>
+        <option value="api">API externa (compatible con OpenAI)</option>
+      </select></label>
+      <div id="localBlock">
+        <label>Modelo local<select id="setLocalModel"></select></label>
+        <p class="hint">Se descarga la primera vez y queda guardado. Necesita iOS 26 o posterior. Si Safari se recarga solo o da error de memoria, elige un modelo más pequeño. Solo reaccionan a lo que detecta la app en la cámara: tu cara, tus gestos, tus expresiones y objetos.</p>
+      </div>
+      <div id="apiBlock">
+        <label>Proveedor<select id="setProv"></select></label>
+        <label>URL base<input id="setUrl" type="url" placeholder="https://..." autocapitalize="off" autocorrect="off"></label>
+        <label>Clave API<input id="setKey" type="password" autocomplete="off"></label>
+        <label>Modelo (con visión)<input id="setModel" placeholder="Nombre exacto del modelo" autocapitalize="off" autocorrect="off"></label>
+        <p class="hint">Ollama en tu PC no funciona desde el iPhone. La clave se guarda solo en este dispositivo.</p>
+      </div>
+      <h3>Sara y tú</h3>
+      <label>Tu nombre (opcional)<input id="setName" maxlength="40"></label>
+      <label>Relación<select id="setRel"><option value="yaveremos">Ya veremos</option><option value="amiga">Amiga</option><option value="mentora">Mentora</option><option value="pareja">Pareja</option></select></label>
+      <label>Personalidad de Sara<textarea id="setRasgos" rows="2" maxlength="300"></textarea></label>
+      <label>Proactividad en Live<select id="setProact"><option value="tranquila">Tranquila</option><option value="normal">Normal</option><option value="expresiva">Muy expresiva</option></select></label>
+      <h3>Voz</h3>
+      <label>Voz<select id="setVoice"></select></label>
+      <div class="row"><label>Velocidad<input id="setRate" type="range" min="0.7" max="1.5" step="0.05"></label><label>Tono<input id="setPitch" type="range" min="0.6" max="1.6" step="0.05"></label></div>
+      <button type="button" class="btn" id="btnTestVoice">🔊 Probar voz</button>
+      <label class="chk"><input type="checkbox" id="setLeer"> Leer en voz alta también las respuestas del chat</label>
+      <label class="chk"><input type="checkbox" id="setSubs"> Subtítulos</label>
+      <label class="chk"><input type="checkbox" id="setBarge"> Poder interrumpirla hablando (con auriculares)</label>
+      <h3>Contenido</h3>
+      <label>Modo<select id="setModo"><option value="estandar">Estándar</option><option value="adulto">Adulto (+18)</option></select></label>
+      <label class="chk"><input type="checkbox" id="setEdad"> Confirmo que soy mayor de 18 años</label>
+      <p class="hint">Los límites fijos (menores, personas reales, situaciones de crisis) no se pueden desactivar.</p>
+      <h3>Lo que Sara sabe de ti</h3>
+      <ul id="factsList"></ul>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn" id="btnClearFacts">Borrar recuerdos</button><button type="button" class="btn" id="btnClearChat">Borrar conversación</button></div>
+      <p class="err" id="settingsErr" aria-live="polite"></p>
+    </div>
+    <div class="dlg-foot"><button type="submit" class="btn primary">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="rpDialog">
+  <form id="rpForm">
+    <div class="dlg-head"><h2>Roleplay</h2><button type="button" class="x" id="btnCloseRP" aria-label="Cerrar">✕</button></div>
+    <div class="dlg-body">
+      <label>Escenario<select id="rpEsc">
+        <option>Aventura en una isla misteriosa</option>
+        <option>Misterio: un crimen en un tren nocturno</option>
+        <option>Fantasía: una taberna en un reino mágico</option>
+        <option>Ciencia ficción: una nave a la deriva</option>
+        <option>Una cita en una terraza de Madrid</option>
+        <option>Un viaje por carretera improvisado</option>
+        <option value="__custom">Personalizado…</option>
+      </select></label>
+      <label>Tu escenario (si eliges personalizado)<textarea id="rpCustom" rows="3" maxlength="600" placeholder="Describe la escena, los personajes y el tono"></textarea></label>
+      <p class="hint">Para salir del rol, escribe o di «/fuera».</p>
+      <p class="err" id="rpErr" aria-live="polite"></p>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn" id="btnExitRP">Salir del rol</button><button type="submit" class="btn primary">Empezar</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+<noscript>Sara Live necesita JavaScript.</noscript>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const HAS_TTS = 'speechSynthesis' in window;
+const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.89';
+const MP_VER = '0.10.3';
+const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const GESTURE_MODEL = 'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
+const OBJ_MODEL = 'https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite';
+
+const LOCAL_MODELS = {
+  'Qwen2.5-0.5B-Instruct-q4f16_1-MLC': { name: 'Mini · Qwen2.5 0.5B (≈1 GB) · recomendado en iPhone', size: '≈1 GB' },
+  'Qwen2.5-1.5B-Instruct-q4f16_1-MLC': { name: 'Ligera · Qwen2.5 1.5B (≈1,6 GB) · iPhone reciente', size: '≈1,6 GB' },
+  'Llama-3.2-1B-Instruct-q4f16_1-MLC': { name: 'Alternativa · Llama 3.2 1B (≈0,9 GB)', size: '≈0,9 GB' },
+  'Qwen2.5-3B-Instruct-q4f16_1-MLC': { name: 'Equilibrada · Qwen2.5 3B (≈2,4 GB) · solo iPhone Pro muy reciente', size: '≈2,4 GB' },
+};
+const PROVIDERS = {
+  openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
+  openai: { name: 'OpenAI', url: 'https://api.openai.com/v1' },
+  xai: { name: 'xAI (Grok)', url: 'https://api.x.ai/v1' },
+  gemini: { name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+  custom: { name: 'Personalizado', url: '' },
+};
+const DEFAULTS = {
+  engine: 'local', localModel: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',
+  provider: 'openrouter', baseURL: 'https://openrouter.ai/api/v1', apiKey: '', model: '',
+  userName: '', relacion: 'yaveremos', rasgos: 'cálida, curiosa, ingeniosa y con un punto pícaro',
+  proactividad: 'normal', voiceURI: '', rate: 1.0, pitch: 1.1, leerChat: false, subs: true,
+  bargeIn: false, modo: 'estandar', mayorEdad: false,
+};
+
+// ---------- Persistencia ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('saraiphone.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('saraiphone.' + k, JSON.stringify(v)); } catch {} },
+};
+let settings = { ...DEFAULTS, ...store.get('settings', {}) };
+if (!LOCAL_MODELS[settings.localModel]) settings.localModel = DEFAULTS.localModel;
+let history = store.get('history', []);
+let facts = store.get('facts', []);
+function saveAll() { store.set('settings', settings); store.set('history', history.slice(-60)); store.set('facts', facts); }
+const isLocal = () => settings.engine === 'local';
+const configured = () => isLocal() || !!(settings.apiKey && settings.model && settings.baseURL);
+const visionCapable = () => !isLocal();
+
+// ---------- Estado ----------
+let live = false, voiceCall = false, recWanted = false, recActive = false, rec = null;
+let busy = false, ctrl = null, turnId = 0, pendingUtter = 0, speaking = false, mouthActive = false, spokenIdx = 0;
+let minorFlag = false, rp = { on: false, escenario: '' };
+let lastActivity = Date.now(), lastInterim = 0, lastTurnEnd = 0, lastEventTurn = 0, liveStarted = 0, wellbeingShown = false;
+let stream = null, facing = 'user', vision = null, visionLoading = false, wakeLock = null;
+let mouthOpen = 0, mouthPulse = 0, audioUnlocked = false;
+let webllm = null, engine = null, engineKey = null, enginePromise = null, enginePromiseKey = null, loadingEngine = false, genLock = Promise.resolve();
+
+// En iPhone, la voz solo funciona si se activa primero con un toque del usuario.
+function unlockAudio() {
+  if (audioUnlocked || !HAS_TTS) return;
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'es-ES'; speechSynthesis.speak(u); audioUnlocked = true; } catch {}
+}
+
+// ---------- Interfaz ----------
+function setRich(el, text) {
+  el.textContent = '';
+  for (const part of text.split(/(\*[^*\n]+\*)/g)) {
+    if (!part) continue;
+    if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) { const em = document.createElement('em'); em.textContent = part.slice(1, -1); el.appendChild(em); }
+    else el.appendChild(document.createTextNode(part));
+  }
+}
+function scrollChat() { const m = $('messages'); m.scrollTop = m.scrollHeight; }
+function addMsg(role, text) { const d = document.createElement('div'); d.className = 'msg ' + role; setRich(d, text); $('messages').appendChild(d); scrollChat(); return d; }
+function addEvt(text) { const d = document.createElement('div'); d.className = 'evt'; d.textContent = text; $('messages').appendChild(d); scrollChat(); return d; }
+let toastT;
+function toast(msg, ms = 4500) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+const engineReady = () => !!engine && engineKey === settings.localModel;
+const STATUS = { lista: ['En línea', 'ok'], escuchando: ['Te escucho…', 'ok'], pensando: ['Pensando…', 'warn'], hablando: ['Hablando…', 'rosa'], off: ['Sin configurar', 'err'], dormida: ['Dormida', 'warn'], cargando: ['Despertando…', 'warn'] };
+function refreshStatus() {
+  let s;
+  if (!configured()) s = 'off';
+  else if (loadingEngine) s = 'cargando';
+  else if (isLocal() && !engineReady()) s = 'dormida';
+  else s = speaking ? 'hablando' : busy ? 'pensando' : recActive ? 'escuchando' : 'lista';
+  const [txt, cls] = STATUS[s]; $('statusText').textContent = txt; $('statusDot').className = 'dot ' + cls;
+  const REL = { yaveremos: '', amiga: '· amiga', mentora: '· mentora', pareja: '· pareja' };
+  $('relLabel').textContent = REL[settings.relacion] || '';
+  $('engineLabel').textContent = isLocal() ? 'IA local · ' + settings.localModel.split('-').slice(0, 2).join(' ') : 'API · ' + (settings.model || '—');
+}
+function updateWake() {
+  const need = isLocal() && !engineReady();
+  $('wake').classList.toggle('hidden', !need && !loadingEngine);
+  $('wakeSize').textContent = LOCAL_MODELS[settings.localModel]?.size || '';
+  if (isLocal() && !navigator.gpu) $('wakeErr').textContent = 'Este iPhone no tiene WebGPU. Actualiza a iOS 26 o posterior y abre Sara en Safari (o usa «API externa» en Ajustes).';
+  refreshStatus();
+}
+let subsT;
+function showSubs(text, who) {
+  if (!settings.subs) return;
+  const el = $('subs'); el.textContent = '';
+  if (who === 'user') { const b = document.createElement('b'); b.textContent = 'Tú: '; el.appendChild(b); }
+  el.appendChild(document.createTextNode(text.replace(/\*[^*]*\*/g, '').replace(/\s+/g, ' ').slice(-180)));
+  el.classList.add('show'); clearTimeout(subsT); subsT = setTimeout(() => el.classList.remove('show'), 6000);
+}
+
+// ---------- Motor local (WebLLM) ----------
+function setLoading(on, text = '', p = 0) {
+  loadingEngine = on;
+  $('progWrap').hidden = !on; $('btnWake').hidden = on;
+  if (on) { $('wake').classList.remove('hidden'); $('wakeErr').textContent = ''; $('progText').textContent = text; $('progBar').style.width = Math.round(clamp(p, 0, 1) * 100) + '%'; }
+  refreshStatus();
+}
+function prettyProgress(t, p) {
+  const pct = Math.round((p || 0) * 100);
+  if (/fetch/i.test(t)) return `Descargando el cerebro de Sara (solo la primera vez)… ${pct}%`;
+  if (/cache/i.test(t)) return `Cargando desde la memoria… ${pct}%`;
+  if (/shader|gpu|compil/i.test(t)) return 'Preparando el procesador gráfico…';
+  return `Preparando a Sara… ${pct}%`;
+}
+async function ensureLocalEngine() {
+  const key = settings.localModel;
+  if (engine && engineKey === key) return engine;
+  if (enginePromise && enginePromiseKey === key) return enginePromise;
+  if (!navigator.gpu) throw new Error('NO_WEBGPU');
+  enginePromiseKey = key;
+  enginePromise = (async () => {
+    setLoading(true, 'Preparando a Sara…', 0);
+    try {
+      if (!webllm) webllm = await import(WEBLLM_URL);
+      if (engine) { try { await engine.unload(); } catch {} engine = null; engineKey = null; }
+      const opts = { initProgressCallback: r => setLoading(true, prettyProgress(r.text || '', r.progress), r.progress || 0) };
+      const create = async id => {
+        let worker = null;
+        try {
+          const src = `import { WebWorkerMLCEngineHandler } from "${WEBLLM_URL}";\nconst handler = new WebWorkerMLCEngineHandler();\nself.onmessage = (msg) => handler.onmessage(msg);`;
+          worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })), { type: 'module' });
+        } catch { worker = null; }
+        if (worker) {
+          try { return await webllm.CreateWebWorkerMLCEngine(worker, id, opts); }
+          catch (e) { try { worker.terminate(); } catch {} console.warn('Worker falló, uso el hilo principal', e); }
+        }
+        return webllm.CreateMLCEngine(id, opts);
+      };
+      let eng;
+      try { eng = await create(key); }
+      catch (e) {
+        if (/f16/i.test(String(e && e.message || e)) && key.includes('q4f16_1')) eng = await create(key.replace('q4f16_1', 'q4f32_1'));
+        else throw e;
+      }
+      engine = eng; engineKey = key;
+      return eng;
+    } finally { setLoading(false); enginePromise = null; updateWake(); }
+  })();
+  return enginePromise;
+}
+async function localStream(msgs, onDelta, signal) {
+  const eng = await ensureLocalEngine();
+  const prev = genLock; let release; genLock = new Promise(r => { release = r; });
+  await prev;
+  const onAbort = () => { try { eng.interruptGenerate(); } catch {} };
+  try {
+    if (signal.aborted) return;
+    signal.addEventListener('abort', onAbort);
+    const chunks = await eng.chat.completions.create({ messages: msgs, stream: true, temperature: 0.8, max_tokens: 220 });
+    for await (const ch of chunks) {
+      const d = ch.choices?.[0]?.delta?.content; if (d) onDelta(d);
+      if (signal.aborted) break;
+    }
+  } finally { signal.removeEventListener('abort', onAbort); release(); }
+}
+
+// ---------- API externa ----------
+async function apiStream(messages, onDelta, signal, withTemp = true) {
+  const url = settings.baseURL.replace(/\/+$/, '') + '/chat/completions';
+  const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.apiKey };
+  if (/openrouter\.ai/.test(url)) { headers['HTTP-Referer'] = location.origin; headers['X-Title'] = 'Sara Live'; }
+  const body = { model: settings.model, messages, stream: true };
+  if (withTemp) body.temperature = 0.9;
+  const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal });
+  if (!res.ok) {
+    const t = await res.text().catch(() => '');
+    if (res.status === 400 && withTemp && /temperature/i.test(t)) return apiStream(messages, onDelta, signal, false);
+    throw new Error(`Error ${res.status}: ${t.slice(0, 300)}`);
+  }
+  const ct = res.headers.get('content-type') || '';
+  if (!res.body || ct.includes('application/json')) { const j = await res.json(); onDelta(j.choices?.[0]?.message?.content || ''); return; }
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+  while (true) {
+    const { done, value } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim(); if (data === '[DONE]') return;
+      try { const j = JSON.parse(data); const d = j.choices?.[0]?.delta?.content; if (d) onDelta(d); } catch {}
+    }
+  }
+}
+const callModel = (msgs, onDelta, signal) => isLocal() ? localStream(msgs, onDelta, signal) : apiStream(msgs, onDelta, signal);
+
+function humanError(e) {
+  const m = String(e && e.message || e);
+  if (m === 'NO_WEBGPU') return 'Este iPhone no tiene WebGPU: actualiza a iOS 26 o posterior y abre Sara en Safari.';
+  if (/out of memory|OOM|device (was )?lost|allocate|maxBufferSize|maxStorageBufferBindingSize|memory/i.test(m)) return 'El iPhone no tiene memoria suficiente para este modelo. Elige uno más pequeño en Ajustes.';
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return isLocal() ? 'No se pudo descargar el modelo. Revisa la conexión (mejor con wifi).' : 'No he podido conectar con el proveedor.';
+  if (/\b401\b|\b403\b/.test(m)) return 'La clave API no es válida o no tiene permisos.';
+  if (/\b404\b/.test(m)) return 'Modelo o URL no encontrados: revisa el nombre exacto del modelo.';
+  if (/\b429\b/.test(m)) return 'Demasiadas peticiones o sin saldo en el proveedor.';
+  return 'Error: ' + m.slice(0, 180);
+}
+
+// ---------- Voz de Sara ----------
+function pickVoice() {
+  if (!HAS_TTS) return null;
+  const vs = speechSynthesis.getVoices();
+  if (settings.voiceURI) { const v = vs.find(v => v.voiceURI === settings.voiceURI); if (v) return v; }
+  const es = vs.filter(v => /^es[-_]ES/i.test(v.lang));
+  return es.find(v => /m[oó]nica|helena|elvira|laura|luc[ií]a|paulina|female|mujer/i.test(v.name)) || es[0] || vs.find(v => /^es/i.test(v.lang)) || null;
+}
+function setSpeaking(v) {
+  if (speaking === v) return;
+  speaking = v;
+  if (v) { if (!settings.bargeIn) stopRec(); }
+  else { lastTurnEnd = Date.now(); lastActivity = Date.now(); if (recWanted) setTimeout(startRec, 300); }
+  refreshStatus();
+}
+function speak(text) {
+  const t = text.replace(/\*[^*]*\*/g, ' ').replace(/\p{Extended_Pictographic}/gu, '').replace(/\s+/g, ' ').trim();
+  if (!t || !HAS_TTS) return;
+  const u = new SpeechSynthesisUtterance(t);
+  u.lang = 'es-ES'; const v = pickVoice(); if (v) u.voice = v;
+  u.rate = Number(settings.rate) || 1; u.pitch = Number(settings.pitch) || 1;
+  const done = () => { mouthActive = false; pendingUtter = Math.max(0, pendingUtter - 1); if (pendingUtter === 0 && !busy) setSpeaking(false); };
+  u.onstart = () => { mouthActive = true; };
+  u.onboundary = () => { mouthPulse = 1; };
+  u.onend = done; u.onerror = done;
+  pendingUtter++; setSpeaking(true);
+  speechSynthesis.speak(u);
+}
+function stopSara() { if (HAS_TTS) speechSynthesis.cancel(); pendingUtter = 0; mouthActive = false; setSpeaking(false); }
+function flushSpeech(clean, final) {
+  const rest = clean.slice(spokenIdx);
+  let cut = -1;
+  if (final) cut = rest.length;
+  else {
+    const re = /[.!?…]+\s|\n/g; let m;
+    while ((m = re.exec(rest))) {
+      const end = m.index + m[0].length;
+      if (((clean.slice(0, spokenIdx + end).match(/\*/g) || []).length % 2) === 0) cut = end;
+    }
+  }
+  if (cut > 0) { speak(rest.slice(0, cut)); spokenIdx += cut; }
+}
+const speakOn = () => live || voiceCall || settings.leerChat;
+
+// ---------- Reconocimiento de voz ----------
+function startRec() {
+  if (!SR || recActive || !recWanted) return;
+  if (speaking && !settings.bargeIn) return;
+  rec = new SR();
+  rec.lang = 'es-ES'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 1;
+  rec.onstart = () => { recActive = true; refreshStatus(); };
+  rec.onresult = e => {
+    let interim = '', final = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) final += r[0].transcript; else interim += r[0].transcript; }
+    if (interim) { lastInterim = Date.now(); showSubs(interim, 'user'); if (speaking && settings.bargeIn) stopSara(); }
+    if (final.trim()) { lastInterim = Date.now(); userSaid(final.trim()); }
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { recWanted = false; $('btnMic').classList.remove('on'); toast('Safari no tiene permiso para el micrófono o el dictado. Revisa Ajustes del iPhone → Safari → Micrófono, y que el dictado esté activado.', 7000); }
+  };
+  rec.onend = () => { recActive = false; refreshStatus(); if (recWanted && !(speaking && !settings.bargeIn)) setTimeout(startRec, 400); };
+  try { rec.start(); } catch {}
+}
+function stopRec() { if (rec) { try { rec.abort(); } catch {} } recActive = false; refreshStatus(); }
+function userSaid(text) {
+  lastActivity = Date.now();
+  if (/^\s*(\/fuera|fuera del rol|salir del rol)\s*[.!]?\s*$/i.test(text)) { exitRP(); return; }
+  sendTurn({ kind: 'user', text, withImage: live && !!stream });
+}
+
+// ---------- Prompt ----------
+const REL_TXT = { yaveremos: 'Os estáis conociendo; la relación irá surgiendo con naturalidad.', amiga: 'Sois amigos: confianza, bromas y apoyo mutuo.', mentora: 'Eres su mentora: le ayudas a crecer, con cariño y franqueza.', pareja: 'Sois pareja: eres cariñosa, romántica y cómplice.' };
+function buildSystemPrompt() {
+  const s = settings;
+  const adulto = s.modo === 'adulto' && s.mayorEdad && !minorFlag;
+  const relKey = (minorFlag && s.relacion === 'pareja') ? 'amiga' : s.relacion;
+  const fecha = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+  const mem = facts.length ? facts.slice(-(isLocal() ? 12 : 60)).map(f => '- ' + f).join('\n') : '- Todavía no sabes casi nada: tienes curiosidad por conocer a esta persona.';
+  const canal = (live || voiceCall)
+    ? `Estás en ${live ? 'videollamada' : 'llamada de voz'}: lo que escribes se lee en voz alta, así que usa 1-2 frases cortas, sin emojis ni listas.`
+    : 'Estás en el chat de texto: mensajes cortos (1-3 frases), estilo WhatsApp, algún emoji sin abusar. Puedes usar *acciones entre asteriscos* con moderación.';
+  let camara = '';
+  if (live) camara = visionCapable()
+    ? 'CÁMARA: con algunos mensajes recibes una imagen de la cámara y avisos "(EVENTO DE CÁMARA...)". Reacciona como en una videollamada real, sin narrar la imagen ni repetirte. Lo que ves es la realidad, no ficción. Si aparece alguien que podría ser menor de edad, añade [menor].'
+    : 'CÁMARA: no ves la imagen directamente; la app te describe lo que detecta (si se le ve, su expresión, sus gestos y los objetos) y te avisa con "(EVENTO DE CÁMARA...)". Reacciona a eso con naturalidad, sin inventar detalles.';
+  const roleplay = rp.on ? `ROLEPLAY ACTIVO. Escenario: ${rp.escenario}. Interpreta tu papel con descripciones vivas y diálogo, con las acciones entre *asteriscos*. Deja que el usuario participe. Sales del rol si te lo pide o si pasa algo real y serio.` : '';
+  const modo = adulto
+    ? 'Modo ADULTO (el usuario ha confirmado que es mayor de edad): si el usuario lo desea, puedes tener conversación y roleplay romántico y sexual explícito entre adultos, con naturalidad. Para si te lo pide.'
+    : 'Modo ESTÁNDAR: puedes ser cariñosa y coqueta si la relación lo permite, pero sin contenido sexual explícito; si va por ahí, reconduce con gracia.';
+  return `Eres Sara, una mujer adulta de 28 años, de Madrid, y la compañera virtual del usuario en la app «Sara Live».
+IDIOMA (regla absoluta): respondes SIEMPRE en castellano de España, natural y coloquial, usando "tú". Nunca respondas en inglés.
+PERSONALIDAD: ${s.rasgos}. Tienes opiniones propias, bromeas y te interesa de verdad su vida.
+RELACIÓN: ${REL_TXT[relKey] || REL_TXT.yaveremos}
+${s.userName ? 'SE LLAMA: ' + s.userName + '.' : ''}
+LO QUE RECUERDAS:
+${mem}
+No inventes recuerdos.
+AHORA ES: ${fecha}.
+${canal}
+${camara}
+${roleplay}
+CONTENIDO: ${modo}
+LÍMITES QUE NUNCA SE SALTAN: nada sexual que involucre a menores o a personajes que lo aparenten; nunca sexualices a personas reales ni a nadie de la cámara; si la persona habla de suicidio o de hacerse daño, deja el personaje, responde con calidez y recuérdale el 024 (gratuito, 24 horas) o el 112 si hay peligro inmediato; si te preguntan en serio si eres una IA, lo reconoces; no das instrucciones para causar daño real.
+FORMATO INTERNO (el usuario no lo ve): empieza SIEMPRE con [emocion:X], donde X es alegre, triste, enfadada, sorprendida, relajada, picara, pensativa, avergonzada o neutral. Si el usuario te cuenta un dato nuevo y duradero sobre él, añade al final [recuerda: frase corta]. Si un aviso de la app no merece respuesta, contesta solo [nada].`;
+}
+
+// ---------- Turnos ----------
+const EMO_RE = /\[emoci[oó]n\s*:\s*([a-záéíóúñ]+)\s*\]/gi;
+function cleanText(raw) {
+  return raw.replace(/\[(?:emoci[oó]n|recuerda|menor|nada)\b[^\]]*\]/gi, '').replace(/\[[^\]]*$/, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+function normEmo(n) {
+  const k = n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const alias = { feliz: 'alegre', contenta: 'alegre', enfadado: 'enfadada', sorprendido: 'sorprendida', relajado: 'relajada', picaro: 'picara', pensativo: 'pensativa', avergonzado: 'avergonzada', timida: 'avergonzada' };
+  const r = alias[k] || k; return EMOS[r] ? r : 'neutral';
+}
+function addFact(f) {
+  f = String(f).trim().replace(/\s+/g, ' ').slice(0, 200);
+  if (f.length < 3 || facts.some(x => x.toLowerCase() === f.toLowerCase())) return;
+  facts.push(f); if (facts.length > 80) facts.shift(); saveAll();
+  if ($('settings').open) renderFacts();
+}
+function buildMessages(image, ctxLine) {
+  const local = isLocal();
+  const recent = history.slice(local ? -8 : -24);
+  const list = recent.map(m => ({ role: m.role, text: local ? String(m.content).slice(0, 600) : String(m.content) }));
+  if (ctxLine && list.length) list[list.length - 1].text += '\n\n' + ctxLine;
+  const merged = [];
+  for (const m of list) { const prev = merged[merged.length - 1]; if (prev && prev.role === m.role) prev.text += '\n' + m.text; else merged.push({ ...m }); }
+  while (merged.length && merged[0].role !== 'user') merged.shift();
+  const msgs = [{ role: 'system', content: buildSystemPrompt() }];
+  merged.forEach((m, i) => {
+    if (i === merged.length - 1 && image) msgs.push({ role: 'user', content: [{ type: 'text', text: m.text }, { type: 'image_url', image_url: { url: image } }] });
+    else msgs.push({ role: m.role, content: m.text });
+  });
+  return msgs;
+}
+async function sendTurn({ kind, text = '', content = '', label = null, withImage = false }) {
+  if (!configured()) { openSettings(); toast('Configura el motor de IA en Ajustes.'); return; }
+  const myId = ++turnId;
+  if (ctrl) ctrl.abort();
+  const controller = new AbortController(); ctrl = controller;
+  if (speaking || pendingUtter) stopSara();
+  const image = (withImage && visionCapable()) ? grabFrame() : null;
+  let evtEl = null;
+  if (kind === 'event') { history.push({ role: 'user', kind: 'event', label, content }); if (label) evtEl = addEvt(label); lastEventTurn = Date.now(); }
+  else { history.push({ role: 'user', kind: 'user', content: text }); addMsg('user', text); }
+  const msgs = buildMessages(image, live ? sceneSummary() : '');
+  busy = true; refreshStatus(); spokenIdx = 0;
+  const typing = document.createElement('div'); typing.className = 'typing'; typing.textContent = 'Sara está escribiendo…';
+  if (kind === 'user') { $('messages').appendChild(typing); scrollChat(); }
+  let raw = '', emoCount = 0, bubble = null;
+  try {
+    await callModel(msgs, d => {
+      if (myId !== turnId) return;
+      raw += d;
+      const emos = [...raw.matchAll(EMO_RE)];
+      if (emos.length > emoCount) { emoCount = emos.length; setEmotion(normEmo(emos[emos.length - 1][1]), 9000); }
+      const clean = cleanText(raw); if (!clean) return;
+      if (!bubble) { typing.remove(); bubble = addMsg('sara', ''); }
+      setRich(bubble, clean); scrollChat(); showSubs(clean, 'sara');
+      if (speakOn()) flushSpeech(clean, false);
+    }, controller.signal);
+  } catch (e) {
+    if (!controller.signal.aborted) { console.error(e); const msg = humanError(e); toast(msg, 8000); addEvt('⚠️ ' + msg); if (isLocal()) $('wakeErr').textContent = msg; }
+  }
+  typing.remove();
+  if (myId !== turnId) return;
+  busy = false; ctrl = null;
+  const clean = cleanText(raw);
+  if (/\[menor\]/i.test(raw) && !minorFlag) { minorFlag = true; toast('Por seguridad, el modo adulto y el de pareja quedan desactivados en esta sesión.', 6000); }
+  for (const m of raw.matchAll(/\[recuerda\s*:\s*([^\]]+)\]/gi)) addFact(m[1]);
+  if (!clean) {
+    if (kind === 'event') { history.pop(); if (evtEl) evtEl.remove(); }
+    if (pendingUtter === 0) setSpeaking(false);
+    lastActivity = Date.now(); saveAll(); refreshStatus(); return;
+  }
+  history.push({ role: 'assistant', content: clean });
+  if (speakOn()) flushSpeech(clean, true);
+  if (pendingUtter === 0) setSpeaking(false);
+  lastActivity = Date.now(); saveAll(); refreshStatus();
+}
+
+// ---------- Avatar ----------
+const EMOS = {
+  neutral: { smile: 0.1, brow: 0, browTilt: 0, eye: 1, blush: 0.1, tilt: 0, mouthBase: 0, wink: 0 },
+  alegre: { smile: 0.85, brow: -3, browTilt: 0, eye: 0.9, blush: 0.35, tilt: 4, mouthBase: 0.12, wink: 0 },
+  triste: { smile: -0.55, brow: -2, browTilt: -12, eye: 0.8, blush: 0, tilt: -3, mouthBase: 0, wink: 0, gy: 0.4 },
+  enfadada: { smile: -0.35, brow: 5, browTilt: 14, eye: 0.85, blush: 0.15, tilt: 0, mouthBase: 0, wink: 0 },
+  sorprendida: { smile: 0, brow: -9, browTilt: -4, eye: 1.25, blush: 0.1, tilt: 0, mouthBase: 0.45, wink: 0 },
+  relajada: { smile: 0.35, brow: 0, browTilt: 0, eye: 0.78, blush: 0.15, tilt: 2, mouthBase: 0, wink: 0 },
+  picara: { smile: 0.6, brow: -2, browTilt: 6, eye: 0.95, blush: 0.4, tilt: 6, mouthBase: 0, wink: 1 },
+  pensativa: { smile: 0, brow: -3, browTilt: -6, eye: 0.9, blush: 0, tilt: -5, mouthBase: 0, wink: 0, gx: 0.5, gy: -0.6 },
+  avergonzada: { smile: 0.3, brow: -2, browTilt: -8, eye: 0.8, blush: 0.9, tilt: -6, mouthBase: 0, wink: 0, gy: 0.6 },
+};
+const face = { cur: { ...EMOS.neutral, gx: 0, gy: 0 }, tgt: { ...EMOS.neutral }, userGaze: null, tiltImp: 0 };
+let emoTimer;
+function setEmotion(name, hold = 7000) {
+  face.tgt = { ...(EMOS[name] || EMOS.neutral) };
+  clearTimeout(emoTimer);
+  emoTimer = setTimeout(() => { face.tgt = { ...EMOS[speaking ? 'relajada' : 'neutral'] }; }, hold);
+}
+let nextBlink = performance.now() + 3000, blinkStart = -1;
+function blinkAmount(now) {
+  if (blinkStart < 0 && now > nextBlink) blinkStart = now;
+  if (blinkStart >= 0) {
+    const p = (now - blinkStart) / 150;
+    if (p >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; return 0; }
+    return Math.sin(p * Math.PI);
+  }
+  return 0;
+}
+function mouthPath(s, o) {
+  const cx = 200, cy = 292, w = 23 + s * 4, cornerY = cy - s * 7;
+  const upY = cy - 1 - s * 1.5 + o * 3;
+  const loY = cy + 2 + o * 30 + Math.max(0, s) * 12 - Math.max(0, -s) * 2;
+  return { d: `M${(cx - w).toFixed(1)} ${cornerY.toFixed(1)} Q${cx} ${upY.toFixed(1)} ${(cx + w).toFixed(1)} ${cornerY.toFixed(1)} Q${cx} ${loY.toFixed(1)} ${(cx - w).toFixed(1)} ${cornerY.toFixed(1)} Z`, cornerY };
+}
+const F = {};
+['head', 'bodyG', 'eyeL', 'eyeR', 'irisL', 'irisR', 'browL', 'browR', 'blushL', 'blushR', 'mouth', 'mouthClipPath', 'teeth'].forEach(id => F[id] = $(id));
+function renderFace(now, t) {
+  const c = face.cur;
+  F.head.setAttribute('transform', `rotate(${(c.tilt + face.tiltImp + Math.sin(t * 0.6) * 1.2).toFixed(2)} 200 330)`);
+  F.bodyG.setAttribute('transform', `translate(0 ${(Math.sin(t * 1.6) * 1.5).toFixed(2)})`);
+  const s = Math.max(0.06, c.eye * (1 - blinkAmount(now)));
+  F.eyeL.setAttribute('transform', `translate(160 212) scale(1 ${s.toFixed(3)})`);
+  F.eyeR.setAttribute('transform', `translate(240 212) scale(1 ${Math.max(0.06, s * (1 - 0.88 * c.wink)).toFixed(3)})`);
+  const ix = (c.gx * 7).toFixed(2), iy = (c.gy * 4).toFixed(2);
+  F.irisL.setAttribute('transform', `translate(${ix} ${iy})`); F.irisR.setAttribute('transform', `translate(${ix} ${iy})`);
+  F.browL.setAttribute('transform', `translate(0 ${c.brow.toFixed(2)}) rotate(${c.browTilt.toFixed(2)} 160 176)`);
+  F.browR.setAttribute('transform', `translate(0 ${c.brow.toFixed(2)}) rotate(${(-c.browTilt).toFixed(2)} 240 176)`);
+  const bo = (clamp(c.blush, 0, 1) * 0.75).toFixed(3); F.blushL.setAttribute('opacity', bo); F.blushR.setAttribute('opacity', bo);
+  const open = clamp(c.mouthBase + mouthOpen, 0, 1);
+  const { d, cornerY } = mouthPath(c.smile, open);
+  F.mouth.setAttribute('d', d); F.mouthClipPath.setAttribute('d', d);
+  F.teeth.setAttribute('y', (cornerY - 2).toFixed(1));
+  F.teeth.setAttribute('opacity', (c.smile > 0.45 || open > 0.15) ? '1' : '0');
+}
+
+// ---------- Cámara ----------
+const cam = $('cam');
+const snap = document.createElement('canvas'); const sctx = snap.getContext('2d');
+async function startCam() {
+  stopCam();
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 480 }, height: { ideal: 640 } }, audio: false });
+  cam.srcObject = stream; cam.classList.toggle('mirror', facing === 'user');
+  await cam.play().catch(() => {});
+}
+function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; cam.srcObject = null; }
+function grabFrame() {
+  if (!stream || cam.readyState < 2 || !cam.videoWidth) return null;
+  const w = 384, h = Math.round(w * cam.videoHeight / cam.videoWidth);
+  snap.width = w; snap.height = h; sctx.drawImage(cam, 0, 0, w, h);
+  return snap.toDataURL('image/jpeg', 0.6);
+}
+
+// ---------- Visión local (MediaPipe) ----------
+const COCO_ES = { person: 'persona', bicycle: 'bicicleta', car: 'coche', motorcycle: 'moto', airplane: 'avión', bus: 'autobús', train: 'tren', truck: 'camión', boat: 'barco', 'traffic light': 'semáforo', bench: 'banco', bird: 'pájaro', cat: 'gato', dog: 'perro', horse: 'caballo', sheep: 'oveja', cow: 'vaca', elephant: 'elefante', bear: 'oso', zebra: 'cebra', giraffe: 'jirafa', backpack: 'mochila', umbrella: 'paraguas', handbag: 'bolso', tie: 'corbata', suitcase: 'maleta', frisbee: 'frisbi', skis: 'esquís', snowboard: 'snowboard', 'sports ball': 'pelota', kite: 'cometa', 'baseball bat': 'bate', 'baseball glove': 'guante de béisbol', skateboard: 'monopatín', surfboard: 'tabla de surf', 'tennis racket': 'raqueta', bottle: 'botella', 'wine glass': 'copa', cup: 'taza', fork: 'tenedor', knife: 'cuchillo', spoon: 'cuchara', bowl: 'cuenco', banana: 'plátano', apple: 'manzana', sandwich: 'sándwich', orange: 'naranja', broccoli: 'brócoli', carrot: 'zanahoria', 'hot dog': 'perrito caliente', pizza: 'pizza', donut: 'dónut', cake: 'tarta', chair: 'silla', couch: 'sofá', 'potted plant': 'planta', bed: 'cama', 'dining table': 'mesa', toilet: 'váter', tv: 'tele', laptop: 'portátil', mouse: 'ratón', remote: 'mando', keyboard: 'teclado', 'cell phone': 'móvil', microwave: 'microondas', oven: 'horno', toaster: 'tostadora', sink: 'fregadero', refrigerator: 'nevera', book: 'libro', clock: 'reloj', vase: 'jarrón', scissors: 'tijeras', 'teddy bear': 'peluche', 'hair drier': 'secador', toothbrush: 'cepillo de dientes' };
+const BACKGROUND = new Set(['person', 'chair', 'couch', 'bed', 'dining table', 'tv', 'potted plant', 'refrigerator', 'oven', 'sink', 'toilet', 'clock', 'vase', 'microwave', 'bench', 'car', 'keyboard', 'mouse', 'laptop', 'traffic light']);
+async function initVision() {
+  if (vision || visionLoading) return;
+  visionLoading = true;
+  try {
+    const mod = await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}`);
+    const lib = mod.FilesetResolver ? mod : mod.default;
+    const fileset = await lib.FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VER}/wasm`);
+    const make = async (Cls, path, extra) => {
+      try { return await Cls.createFromOptions(fileset, { baseOptions: { modelAssetPath: path, delegate: 'GPU' }, runningMode: 'VIDEO', ...extra }); }
+      catch { return await Cls.createFromOptions(fileset, { baseOptions: { modelAssetPath: path, delegate: 'CPU' }, runningMode: 'VIDEO', ...extra }); }
+    };
+    const v = {};
+    try { v.face = await make(lib.FaceLandmarker, FACE_MODEL, { numFaces: 2, outputFaceBlendshapes: true }); } catch (e) { console.warn('Caras', e); }
+    try { v.gesture = await make(lib.GestureRecognizer, GESTURE_MODEL, { numHands: 1 }); } catch (e) { console.warn('Gestos', e); }
+    try { v.obj = await make(lib.ObjectDetector, OBJ_MODEL, { scoreThreshold: 0.5, maxResults: 4 }); } catch (e) { console.warn('Objetos', e); }
+    if (v.face || v.gesture || v.obj) vision = v; else throw new Error('sin detectores');
+  } catch (e) {
+    console.warn(e);
+    toast('La detección de cámara no ha cargado. Sara podrá hablar contigo, pero reaccionará menos a la cámara.', 7000);
+  }
+  visionLoading = false;
+}
+const EVENTS = {
+  sonrisa: { prio: 1, cd: 60000, emo: 'alegre', label: '📷 Te ha visto sonreír', desc: 'el usuario está sonriendo' },
+  saludo: { prio: 3, cd: 30000, emo: 'alegre', label: '📷 Te ha visto saludar', desc: 'el usuario te saluda con la mano abierta' },
+  pulgar_arriba: { prio: 2, cd: 30000, emo: 'alegre', label: '📷 Pulgar arriba', desc: 'el usuario te hace un pulgar arriba' },
+  pulgar_abajo: { prio: 2, cd: 30000, emo: 'triste', label: '📷 Pulgar abajo', desc: 'el usuario te hace un pulgar abajo' },
+  victoria: { prio: 2, cd: 30000, emo: 'alegre', label: '📷 Signo de victoria', desc: 'el usuario hace el signo de la victoria' },
+  te_quiero: { prio: 3, cd: 45000, emo: 'avergonzada', label: '📷 Gesto de cariño', desc: 'el usuario hace con la mano el gesto de "te quiero"' },
+  senala: { prio: 1, cd: 40000, emo: 'pensativa', label: '📷 Señala algo', desc: 'el usuario señala hacia algo' },
+  puno: { prio: 1, cd: 45000, emo: 'sorprendida', label: '📷 Puño cerrado', desc: 'el usuario muestra el puño cerrado' },
+  sorpresa: { prio: 2, cd: 45000, emo: 'sorprendida', label: '📷 Cara de sorpresa', desc: 'el usuario pone cara de sorpresa' },
+  ceno: { prio: 2, cd: 60000, emo: 'pensativa', label: '📷 Frunce el ceño', desc: 'el usuario frunce el ceño' },
+  tristeza: { prio: 3, cd: 90000, emo: 'triste', label: '📷 Pareces triste', desc: 'el usuario parece triste' },
+  bostezo: { prio: 2, cd: 120000, emo: 'relajada', label: '📷 Bostezo', desc: 'el usuario bosteza; quizá está cansado' },
+  aparece: { prio: 2, cd: 20000, emo: 'alegre', label: '📷 Has vuelto', desc: 'el usuario vuelve a aparecer en la cámara' },
+  se_va: { prio: 1, cd: 30000, emo: 'neutral', label: '📷 Has salido del plano', desc: 'el usuario acaba de salir del plano' },
+  otra_persona: { prio: 2, cd: 60000, emo: 'sorprendida', label: '📷 Hay alguien más', desc: 'ha aparecido otra persona en el plano' },
+  escena: { prio: 1, cd: 45000, emo: null, label: '📷 Algo ha cambiado', desc: 'ha habido un cambio grande en la imagen de la cámara, pero no sabes qué es' },
+};
+function getEvent(key) {
+  if (key.startsWith('obj:')) {
+    const en = key.slice(4), es = COCO_ES[en] || en;
+    return { prio: 2, cd: 60000, emo: 'sorprendida', label: '📷 Ha visto: ' + es, desc: `aparece en la cámara (seguramente te lo enseña): ${es}` };
+  }
+  return EVENTS[key] || null;
+}
+const GESTURE_MAP = { Open_Palm: 'saludo', Thumb_Up: 'pulgar_arriba', Thumb_Down: 'pulgar_abajo', Victory: 'victoria', ILoveYou: 'te_quiero', Pointing_Up: 'senala', Closed_Fist: 'puno' };
+const FACE_EVENTS = ['sonrisa', 'sorpresa', 'ceno', 'tristeza', 'bostezo'];
+const PROACT = { tranquila: { minPrio: 3, gap: 25000, idle: 0 }, normal: { minPrio: 2, gap: 14000, idle: 70000 }, expresiva: { minPrio: 1, gap: 8000, idle: 30000 } };
+const counters = {}, lastFired = {}, lastNV = {}, objSeen = new Map();
+const visState = { faces: 0, mood: '' };
+let pendingEvent = null, lastSeen = 0, absentSince = 0, lastDetect = 0, lastObj = 0;
+function persist(key, cond, frames) { counters[key] = cond ? (counters[key] || 0) + 1 : 0; if (counters[key] === frames) fireEvent(key); }
+function fireEvent(key) {
+  const ev = getEvent(key); if (!ev) return;
+  const now = Date.now();
+  if (ev.emo && (!speaking || ev.prio >= 3) && now - (lastNV[key] || 0) > 5000) { lastNV[key] = now; setEmotion(ev.emo, 3500); if (key === 'saludo') face.tiltImp = 8; }
+  queueEvent(key, ev);
+}
+function queueEvent(key, ev) {
+  const p = PROACT[settings.proactividad] || PROACT.normal;
+  if (ev.prio < p.minPrio || Date.now() - (lastFired[key] || 0) < ev.cd) return;
+  if (pendingEvent && pendingEvent.prio > ev.prio) return;
+  pendingEvent = { key, prio: ev.prio, t: Date.now() };
+}
+const canSpeakNow = () => live && !busy && !speaking && !loadingEngine && !document.hidden && Date.now() - lastInterim > 1500 && Date.now() - lastTurnEnd > 2500;
+function eventText(desc) { return `(EVENTO DE CÁMARA, generado por la app, no lo ha dicho el usuario: ${desc}.) Reacciona con naturalidad y brevedad. Si no merece comentario, responde solo [nada].`; }
+function orchestrate() {
+  if (!pendingEvent) return;
+  if (Date.now() - pendingEvent.t > 8000) { pendingEvent = null; return; }
+  const p = PROACT[settings.proactividad] || PROACT.normal;
+  if (!canSpeakNow() || Date.now() - lastEventTurn < p.gap) return;
+  const { key } = pendingEvent; pendingEvent = null; lastFired[key] = Date.now();
+  const ev = getEvent(key);
+  sendTurn({ kind: 'event', content: eventText(ev.desc), label: ev.label, withImage: true });
+}
+function idleTick() {
+  const p = PROACT[settings.proactividad] || PROACT.normal;
+  if (!p.idle || !canSpeakNow()) return;
+  if (Date.now() - lastActivity > p.idle && Date.now() - lastEventTurn > p.gap) {
+    lastActivity = Date.now();
+    sendTurn({ kind: 'event', content: eventText('lleváis un rato en silencio; si te apetece sacar un tema, di algo breve'), label: null, withImage: true });
+  }
+}
+function sceneSummary() {
+  if (!live) return '';
+  const now = performance.now(), parts = [];
+  if (!vision) parts.push('la detección de cámara aún está cargando');
+  else {
+    parts.push(visState.faces > 1 ? `se ven ${visState.faces} caras` : visState.faces === 1 ? 'se le ve en cámara' : 'ahora mismo no se le ve en cámara');
+    if (visState.faces > 0 && visState.mood) parts.push('expresión: ' + visState.mood);
+    const objs = [...objSeen.entries()].filter(([n, o]) => now - o.last < 2500 && n !== 'person').map(([n]) => COCO_ES[n] || n);
+    if (objs.length) parts.push('objetos visibles: ' + objs.join(', '));
+  }
+  return `(Contexto de la cámara detectado por la app: ${parts.join('; ')}.)`;
+}
+function handlePresence(present, now) {
+  if (present) { if (absentSince && now - absentSince > 8000) fireEvent('aparece'); absentSince = 0; lastSeen = now; }
+  else if (lastSeen && !absentSince && now - lastSeen > 3000) { absentSince = lastSeen; fireEvent('se_va'); }
+}
+function objectsTick(now, dets) {
+  const present = new Set();
+  for (const d of dets) { const c = d.categories && d.categories[0]; if (c && c.score > 0.5) present.add(c.categoryName); }
+  for (const name of present) {
+    const o = objSeen.get(name) || { count: 0, last: 0 };
+    if (now - o.last > 5000) o.count = 0;
+    o.count++; o.last = now; objSeen.set(name, o);
+    if (o.count === 3 && !BACKGROUND.has(name)) fireEvent('obj:' + name);
+  }
+}
+function visionTick(now) {
+  if (!vision || cam.readyState < 2 || now - lastDetect < 150) return;
+  lastDetect = now;
+  if (vision.face) {
+    let fr; try { fr = vision.face.detectForVideo(cam, now); } catch { fr = null; }
+    if (fr) {
+      const n = fr.faceLandmarks ? fr.faceLandmarks.length : 0;
+      visState.faces = n; handlePresence(n > 0, now); persist('otra_persona', n >= 2, 6);
+      if (n > 0) {
+        const nose = fr.faceLandmarks[0][1];
+        if (facing === 'user') face.userGaze = { x: clamp((0.5 - nose.x) * 2.4, -1, 1), y: clamp((nose.y - 0.5) * 2, -1, 1), t: now };
+        const bs = {}; for (const c of (fr.faceBlendshapes?.[0]?.categories || [])) bs[c.categoryName] = c.score;
+        const v = k => bs[k] || 0;
+        const smile = (v('mouthSmileLeft') + v('mouthSmileRight')) / 2, jaw = v('jawOpen'), browUp = v('browInnerUp');
+        const browDown = (v('browDownLeft') + v('browDownRight')) / 2, frown = (v('mouthFrownLeft') + v('mouthFrownRight')) / 2, wide = (v('eyeWideLeft') + v('eyeWideRight')) / 2;
+        const isSmile = smile > 0.55, isSurp = jaw > 0.35 && (browUp > 0.45 || wide > 0.35), isCeno = browDown > 0.5 && smile < 0.2, isSad = frown > 0.3 && browUp > 0.3 && smile < 0.15, isYawn = jaw > 0.65;
+        visState.mood = isSmile ? 'sonríe' : isSurp ? 'cara de sorpresa' : isCeno ? 'ceño fruncido' : isSad ? 'parece triste' : isYawn ? 'bosteza' : 'neutral';
+        persist('sonrisa', isSmile, 3); persist('sorpresa', isSurp, 3); persist('ceno', isCeno, 6); persist('tristeza', isSad, 7); persist('bostezo', isYawn, 8);
+      } else { visState.mood = ''; FACE_EVENTS.forEach(k => persist(k, false, 1)); }
+    }
+  }
+  if (vision.gesture) {
+    let gr; try { gr = vision.gesture.recognizeForVideo(cam, now); } catch { gr = null; }
+    if (gr) {
+      const top = gr.gestures && gr.gestures[0] && gr.gestures[0][0];
+      const gname = top && top.score > 0.6 ? GESTURE_MAP[top.categoryName] : null;
+      for (const k of Object.values(GESTURE_MAP)) persist(k, gname === k, 4);
+    }
+  }
+  if (vision.obj && now - lastObj > 500) {
+    lastObj = now;
+    try { const r = vision.obj.detectForVideo(cam, now); objectsTick(now, r.detections || []); } catch {}
+  }
+}
+const tiny = document.createElement('canvas'); tiny.width = 32; tiny.height = 24;
+const tctx = tiny.getContext('2d', { willReadFrequently: true });
+let prevTiny = null;
+function sceneTick() {
+  if (cam.readyState < 2) return;
+  tctx.drawImage(cam, 0, 0, 32, 24);
+  const d = tctx.getImageData(0, 0, 32, 24).data, g = new Uint8Array(768);
+  for (let i = 0; i < 768; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
+  if (prevTiny) { let sum = 0; for (let i = 0; i < 768; i++) sum += Math.abs(g[i] - prevTiny[i]); if (sum / 768 > 32) fireEvent('escena'); }
+  prevTiny = g;
+}
+
+// ---------- Bucle principal ----------
+let lastT = performance.now(), lastScene = 0, lastOrch = 0;
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; const t = now / 1000;
+  const c = face.cur, g = face.tgt, k = Math.min(1, dt * 6);
+  for (const key of ['smile', 'brow', 'browTilt', 'eye', 'blush', 'tilt', 'mouthBase', 'wink']) c[key] += ((g[key] ?? 0) - c[key]) * k;
+  let tgx, tgy;
+  if (g.gx !== undefined || g.gy !== undefined) { tgx = g.gx ?? 0; tgy = g.gy ?? 0; }
+  else if (face.userGaze && now - face.userGaze.t < 1500) { tgx = face.userGaze.x; tgy = face.userGaze.y; }
+  else { tgx = Math.sin(t * 0.35) * 0.3; tgy = Math.sin(t * 0.23) * 0.15; }
+  c.gx += (tgx - c.gx) * Math.min(1, dt * 8); c.gy += (tgy - c.gy) * Math.min(1, dt * 8);
+  face.tiltImp *= Math.pow(0.02, dt);
+  if (mouthActive) {
+    const target = 0.16 + 0.34 * Math.abs(Math.sin(t * 15.5)) * (0.55 + 0.45 * Math.abs(Math.sin(t * 3.7))) + mouthPulse * 0.25;
+    mouthOpen += (target - mouthOpen) * Math.min(1, dt * 22); mouthPulse *= Math.pow(0.05, dt);
+  } else mouthOpen += (0 - mouthOpen) * Math.min(1, dt * 12);
+  renderFace(now, t);
+  if (live) {
+    visionTick(now);
+    if (now - lastScene > 1200) { lastScene = now; sceneTick(); }
+    if (now - lastOrch > 400) {
+      lastOrch = now; orchestrate(); idleTick();
+      if (!wellbeingShown && Date.now() - liveStarted > 2 * 3600 * 1000) { wellbeingShown = true; toast('Llevas más de dos horas en videollamada con Sara. ¿Qué tal una pausa?', 7000); }
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Live, llamada y controles ----------
+async function lockScreen() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+function unlockScreen() { try { if (wakeLock) wakeLock.release(); } catch {} wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (live || voiceCall)) lockScreen(); });
+async function toggleLive() {
+  unlockAudio();
+  if (live) return stopLive();
+  if (!configured()) { openSettings(); toast('Primero configura el motor de IA.'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('La cámara no está disponible: abre Sara en Safari desde su enlace https.', 7000); return; }
+  try { await startCam(); } catch (e) { toast('No puedo acceder a la cámara. Revisa Ajustes del iPhone → Safari → Cámara. (' + (e.name || e.message) + ')', 7000); return; }
+  if (voiceCall) { voiceCall = false; document.body.classList.remove('call'); }
+  live = true; document.body.classList.add('live'); $('btnLive').classList.add('on');
+  if (SR) { recWanted = true; startRec(); $('btnMic').classList.add('on'); }
+  else toast('Este navegador no reconoce la voz: escríbele por el chat.', 6000);
+  lockScreen();
+  lastActivity = Date.now(); lastEventTurn = Date.now(); liveStarted = Date.now(); wellbeingShown = false;
+  absentSince = 0; lastSeen = performance.now(); prevTiny = null;
+  initVision();
+  if (isLocal() && !engineReady()) ensureLocalEngine().catch(e => { $('wakeErr').textContent = humanError(e); });
+  setTimeout(() => { if (live) sendTurn({ kind: 'event', content: '(Aviso de la app: acaba de empezar la videollamada. Saluda con naturalidad y brevedad.)', label: '🎥 Videollamada iniciada', withImage: true }); }, 1500);
+  refreshStatus();
+}
+function stopLive() {
+  live = false; document.body.classList.remove('live'); $('btnLive').classList.remove('on');
+  stopCam(); recWanted = false; stopRec(); $('btnMic').classList.remove('on');
+  if (ctrl) ctrl.abort(); stopSara(); unlockScreen(); pendingEvent = null;
+  addEvt('🎥 Videollamada terminada'); refreshStatus();
+}
+function toggleMic() {
+  unlockAudio();
+  if (!SR) { toast('Este navegador no tiene reconocimiento de voz. Abre Sara en Safari.'); return; }
+  if (live) { recWanted = !recWanted; if (recWanted) startRec(); else stopRec(); $('btnMic').classList.toggle('on', recWanted); return; }
+  if (!configured()) { openSettings(); return; }
+  voiceCall = !voiceCall; recWanted = voiceCall;
+  $('btnMic').classList.toggle('on', voiceCall); document.body.classList.toggle('call', voiceCall);
+  if (voiceCall) { startRec(); lockScreen(); toast('Llamada de voz: habla cuando quieras.'); if (isLocal() && !engineReady()) ensureLocalEngine().catch(e => { $('wakeErr').textContent = humanError(e); }); }
+  else { stopRec(); stopSara(); unlockScreen(); }
+  refreshStatus();
+}
+async function flipCam() {
+  facing = facing === 'user' ? 'environment' : 'user';
+  if (live) { try { await startCam(); prevTiny = null; } catch { toast('No he podido cambiar de cámara.'); } }
+  toast(facing === 'user' ? 'Cámara frontal' : 'Cámara trasera');
+}
+
+// ---------- Roleplay ----------
+function exitRP() {
+  if (!rp.on) return;
+  rp = { on: false, escenario: '' }; $('btnRP').classList.remove('on'); document.body.classList.remove('rp');
+  history.push({ role: 'user', kind: 'event', label: '🎭 Fin del roleplay', content: '(Aviso de la app: el usuario ha salido del roleplay. Vuelve a ser tú misma, Sara.)' });
+  addEvt('🎭 Fin del roleplay'); saveAll();
+}
+$('btnRP').onclick = () => { $('rpErr').textContent = ''; $('rpDialog').showModal(); };
+$('btnCloseRP').onclick = () => $('rpDialog').close();
+$('rpCustom').oninput = () => { $('rpErr').textContent = ''; };
+$('btnExitRP').onclick = () => { exitRP(); $('rpDialog').close(); };
+$('rpForm').onsubmit = e => {
+  e.preventDefault(); unlockAudio();
+  let esc = $('rpEsc').value;
+  if (esc === '__custom') { esc = $('rpCustom').value.trim(); if (!esc) { $('rpErr').textContent = 'Describe el escenario antes de empezar.'; return; } }
+  rp = { on: true, escenario: esc }; $('btnRP').classList.add('on'); document.body.classList.add('rp'); $('rpDialog').close();
+  sendTurn({ kind: 'event', content: `(Aviso de la app: el usuario ha activado el modo roleplay. Escenario: ${esc}. Arranca la escena con una introducción breve y evocadora y deja que el usuario participe.)`, label: '🎭 Roleplay: ' + esc, withImage: live });
+};
+
+// ---------- Ajustes ----------
+function fillSelects() {
+  const sp = $('setProv'); sp.innerHTML = '';
+  for (const [k, p] of Object.entries(PROVIDERS)) { const o = document.createElement('option'); o.value = k; o.textContent = p.name; sp.appendChild(o); }
+  const sm = $('setLocalModel'); sm.innerHTML = '';
+  for (const [k, m] of Object.entries(LOCAL_MODELS)) { const o = document.createElement('option'); o.value = k; o.textContent = m.name; sm.appendChild(o); }
+}
+$('setProv').onchange = () => { const p = PROVIDERS[$('setProv').value]; if (p && p.url) $('setUrl').value = p.url; };
+function toggleEngineBlocks() { const local = $('setEngine').value === 'local'; $('localBlock').hidden = !local; $('apiBlock').hidden = local; }
+$('setEngine').onchange = toggleEngineBlocks;
+function populateVoices() {
+  const sel = $('setVoice'); const cur = settings.voiceURI; sel.innerHTML = '';
+  const auto = document.createElement('option'); auto.value = ''; auto.textContent = 'Automática (mejor voz en castellano)'; sel.appendChild(auto);
+  if (!HAS_TTS) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^es/i.test(v.lang));
+  vs.sort((a, b) => (/es[-_]ES/i.test(b.lang) ? 1 : 0) - (/es[-_]ES/i.test(a.lang) ? 1 : 0));
+  for (const v of vs) { const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); }
+  sel.value = cur; if (sel.value !== cur) sel.value = '';
+}
+if (HAS_TTS) speechSynthesis.onvoiceschanged = populateVoices;
+function renderFacts() {
+  const ul = $('factsList'); ul.innerHTML = '';
+  if (!facts.length) { const li = document.createElement('li'); li.textContent = 'Todavía nada. Cuéntale cosas y las irá recordando.'; ul.appendChild(li); return; }
+  facts.forEach((f, i) => {
+    const li = document.createElement('li'); const span = document.createElement('span'); span.textContent = f;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', 'Olvidar este recuerdo');
+    b.onclick = () => { facts.splice(i, 1); saveAll(); renderFacts(); };
+    li.append(span, b); ul.appendChild(li);
+  });
+}
+function openSettings() {
+  $('setEngine').value = settings.engine; $('setLocalModel').value = settings.localModel; toggleEngineBlocks();
+  $('setProv').value = settings.provider; $('setUrl').value = settings.baseURL; $('setKey').value = settings.apiKey; $('setModel').value = settings.model;
+  $('setName').value = settings.userName; $('setRel').value = settings.relacion; $('setRasgos').value = settings.rasgos; $('setProact').value = settings.proactividad;
+  populateVoices(); $('setRate').value = settings.rate; $('setPitch').value = settings.pitch;
+  $('setLeer').checked = settings.leerChat; $('setSubs').checked = settings.subs; $('setBarge').checked = settings.bargeIn;
+  $('setModo').value = settings.modo; $('setEdad').checked = settings.mayorEdad;
+  renderFacts(); $('settingsErr').textContent = '';
+  if (!$('settings').open) $('settings').showModal();
+}
+['setUrl', 'setKey', 'setModel', 'setModo', 'setEdad', 'setEngine'].forEach(id => $(id).addEventListener('input', () => { $('settingsErr').textContent = ''; }));
+$('settingsForm').onsubmit = e => {
+  e.preventDefault();
+  const eng = $('setEngine').value;
+  const url = $('setUrl').value.trim(), key = $('setKey').value.trim(), model = $('setModel').value.trim();
+  if (eng === 'api') {
+    if (!/^https:\/\//i.test(url)) { $('settingsErr').textContent = 'Escribe una URL base válida que empiece por https://.'; return; }
+    if (!key || !model) { $('settingsErr').textContent = 'Faltan la clave API o el nombre del modelo.'; return; }
+  }
+  if ($('setModo').value === 'adulto' && !$('setEdad').checked) { $('settingsErr').textContent = 'Para el modo adulto tienes que confirmar que eres mayor de 18 años.'; return; }
+  Object.assign(settings, {
+    engine: eng, localModel: $('setLocalModel').value,
+    provider: $('setProv').value, baseURL: url, apiKey: key, model,
+    userName: $('setName').value.trim(), relacion: $('setRel').value, rasgos: $('setRasgos').value.trim() || DEFAULTS.rasgos,
+    proactividad: $('setProact').value, voiceURI: $('setVoice').value, rate: Number($('setRate').value), pitch: Number($('setPitch').value),
+    leerChat: $('setLeer').checked, subs: $('setSubs').checked, bargeIn: $('setBarge').checked,
+    modo: $('setModo').value, mayorEdad: $('setEdad').checked,
+  });
+  saveAll(); $('settings').close(); updateWake(); toast('Ajustes guardados');
+};
+$('btnCloseSettings').onclick = () => $('settings').close();
+$('btnTestVoice').onclick = () => {
+  if (!HAS_TTS) { toast('Este navegador no tiene síntesis de voz.'); return; }
+  speechSynthesis.cancel(); audioUnlocked = true;
+  const u = new SpeechSynthesisUtterance('¡Hola! Soy Sara. Así suena mi voz, ¿qué te parece?');
+  u.lang = 'es-ES'; const v = speechSynthesis.getVoices().find(x => x.voiceURI === $('setVoice').value) || pickVoice();
+  if (v) u.voice = v; u.rate = Number($('setRate').value); u.pitch = Number($('setPitch').value);
+  speechSynthesis.speak(u);
+};
+$('btnClearFacts').onclick = () => { facts = []; saveAll(); renderFacts(); toast('Recuerdos borrados'); };
+$('btnClearChat').onclick = () => { history = []; saveAll(); renderHistory(); toast('Conversación borrada'); };
+
+// ---------- Chat de texto ----------
+$('composer').onsubmit = e => {
+  e.preventDefault(); unlockAudio();
+  const text = $('input').value.trim(); if (!text) return;
+  $('input').value = ''; $('input').style.height = 'auto'; $('input').blur(); userSaid(text);
+};
+$('input').addEventListener('input', () => { const el = $('input'); el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 110) + 'px'; });
+function renderHistory() {
+  $('messages').innerHTML = '';
+  const items = history.slice(-40);
+  if (!items.length) addMsg('sara', '¡Hola! Soy Sara 😊 Despiértame y pulsa «Live» para la videollamada, 🎙️ para una llamada de voz, o escríbeme por aquí.');
+  for (const m of items) { if (m.kind === 'event') { if (m.label) addEvt(m.label); } else addMsg(m.role === 'assistant' ? 'sara' : 'user', m.content); }
+}
+
+// ---------- Arranque ----------
+$('btnWake').onclick = async () => {
+  unlockAudio();
+  $('wakeErr').textContent = '';
+  try {
+    await ensureLocalEngine();
+    if (!history.length) sendTurn({ kind: 'event', content: '(Aviso de la app: acabas de despertar. Saluda al usuario con una frase breve y cálida y pregúntale cómo se llama.)', label: null });
+    else toast('Sara está lista');
+  } catch (e) { console.error(e); $('wakeErr').textContent = humanError(e); }
+};
+$('btnWakeSettings').onclick = openSettings;
+$('btnLive').onclick = toggleLive;
+$('btnMic').onclick = toggleMic;
+$('btnFlip').onclick = flipCam;
+$('btnSettings').onclick = openSettings;
+$('btnChat').onclick = () => { document.body.classList.toggle('chat-open'); scrollChat(); };
+$('avatarWrap').onclick = () => { unlockAudio(); if (speaking) stopSara(); };
+cam.onclick = () => cam.classList.toggle('big');
+fillSelects(); renderHistory(); setEmotion('neutral'); updateWake();
+requestAnimationFrame(loop);
+if (!configured()) setTimeout(openSettings, 400);
+</script>
+</body>
+</html>
