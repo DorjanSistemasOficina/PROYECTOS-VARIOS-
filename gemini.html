@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sara">
+<title>Sara Live · Gemini</title>
+<style>
+:root{--bg:#0b0a10;--panel:#14121b;--panel2:#1e1a28;--line:#2c2738;--text:#f3eff8;--muted:#9c95ab;--rosa:#f0628a;--violeta:#8b6cf0;--ok:#3ddc97;--warn:#f5b83d;--err:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+[hidden]{display:none!important}
+#app{height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#stage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#2a1a3d 0%,var(--bg) 70%);height:58dvh;flex:none;transition:height .3s}
+body.chat-open #stage{height:32dvh}
+#chat{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--panel);border-top:1px solid var(--line)}
+@media (min-width:900px){
+  #app{display:grid;grid-template-columns:minmax(0,1fr) 400px;padding-top:0}
+  #stage,body.chat-open #stage{height:100dvh}
+  #chat{border-top:0;border-left:1px solid var(--line)}
+  #btnChat{display:none!important}
+}
+#avatarWrap{height:82%;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#avatar{height:100%;width:auto;max-width:95vw}
+#cam{position:absolute;top:12px;right:12px;width:110px;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid var(--line);background:#000;display:none;z-index:3}
+@media (min-width:900px){#cam{width:220px;aspect-ratio:4/3}}
+body.cam #cam{display:block}
+.mirror{transform:scaleX(-1)}
+#topbar{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.pill{display:inline-flex;align-items:center;gap:7px;background:rgba(20,18,27,.75);border:1px solid var(--line);padding:5px 11px;border-radius:999px;font-size:13px;width:max-content}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}.dot.rosa{background:var(--rosa)}
+#liveBadge{display:none;color:#fff;background:rgba(240,98,138,.85);border-color:transparent}
+body.cam.incall #liveBadge{display:inline-flex}
+#subs{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);max-width:min(680px,92%);background:rgba(0,0,0,.6);padding:8px 14px;border-radius:12px;font-size:16px;line-height:1.4;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:2}
+#subs.show{opacity:1}
+#controls{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:3}
+.ctl{width:52px;height:52px;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:21px;display:inline-flex;align-items:center;justify-content:center;transition:background .2s,transform .1s}
+.ctl:active{transform:scale(.94)}
+.ctl.on{background:var(--rosa);border-color:var(--rosa)}
+.ctl.hang{background:#e5484d;border-color:#e5484d}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(11,10,16,.72);z-index:6;padding:16px}
+body.incall #start{display:none}
+#start .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;max-width:420px;width:100%;text-align:center}
+#start h2{margin:0 0 6px;font-size:21px}
+#start p{color:var(--muted);font-size:14px;line-height:1.45;margin:6px 0 12px}
+.btn{background:var(--panel2);border:1px solid var(--line);padding:11px 16px;border-radius:12px;font-size:16px}
+.btn.primary{background:var(--rosa);border-color:var(--rosa);color:#fff;font-weight:600}
+.btn.wide{width:100%;margin-top:8px;font-size:17px;padding:13px}
+#chat header{padding:9px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-weight:600}
+#chat header small{color:var(--muted);font-weight:400;font-size:12px}
+#messages{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:86%;padding:9px 13px;border-radius:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}
+.msg.user{align-self:flex-end;background:var(--rosa);color:#fff;border-bottom-right-radius:4px}
+.msg.sara{align-self:flex-start;background:var(--panel2);border-bottom-left-radius:4px}
+.msg.live{opacity:.75}
+.evt{align-self:center;font-size:12px;color:var(--muted);text-align:center}
+#composer{display:flex;gap:8px;padding:8px;border-top:1px solid var(--line);padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#input{flex:1;resize:none;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font:inherit;font-size:16px;max-height:110px}
+#input:focus{outline:none;border-color:var(--rosa)}
+.x{font-size:20px;padding:4px 8px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:0;width:min(540px,94vw);max-height:88dvh}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog form{display:flex;flex-direction:column;max-height:88dvh;margin:0}
+.dlg-head,.dlg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.dlg-foot{border-bottom:0;border-top:1px solid var(--line);justify-content:flex-end;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.dlg-head h2{margin:0;font-size:18px}
+.dlg-body{padding:6px 16px 14px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dlg-body h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 6px}
+.dlg-body label{display:block;margin:10px 0;font-size:15px}
+.dlg-body input:not([type=checkbox]),.dlg-body select,.dlg-body textarea{display:block;width:100%;margin-top:5px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 11px;font:inherit;font-size:16px}
+.chk{display:flex!important;gap:10px;align-items:center}
+.chk input{width:22px;height:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.hint{font-size:13px;color:var(--muted);line-height:1.45}
+.hint a{color:var(--violeta)}
+.err{color:var(--err);font-size:14px;min-height:1em}
+#factsList{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+#factsList li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--panel2);padding:8px 10px;border-radius:10px;font-size:15px}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2a2436;border:1px solid var(--line);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="stage">
+    <div id="topbar">
+      <span class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Sin conectar</span></span>
+      <span class="pill" id="liveBadge">● LIVE · Sara te ve</span>
+    </div>
+    <div id="avatarWrap" title="Sara">
+      <svg id="avatar" viewBox="0 0 400 460" role="img" aria-label="Sara">
+        <defs>
+          <clipPath id="eyeClip"><ellipse rx="20" ry="14"/></clipPath>
+          <clipPath id="mouthClip"><path id="mouthClipPath" d=""/></clipPath>
+        </defs>
+        <g id="bodyG">
+          <rect x="180" y="300" width="40" height="70" rx="16" fill="#eec3ad"/>
+          <path d="M55 460 C65 385 128 352 200 352 C272 352 335 385 345 460 Z" fill="#2b2140"/>
+          <path d="M168 354 Q200 398 232 354 Z" fill="#eec3ad"/>
+          <path d="M168 354 Q200 398 232 354" fill="none" stroke="#8b6cf0" stroke-width="3"/>
+        </g>
+        <g id="head">
+          <path d="M88 215 C78 92 158 58 200 60 C242 58 322 92 312 215 C320 305 302 365 272 388 L128 388 C98 365 80 305 88 215 Z" fill="#3b2433"/>
+          <ellipse cx="97" cy="228" rx="12" ry="20" fill="#eec3ad"/>
+          <ellipse cx="303" cy="228" rx="12" ry="20" fill="#eec3ad"/>
+          <ellipse cx="200" cy="215" rx="103" ry="122" fill="#f6d2bf"/>
+          <ellipse id="blushL" cx="146" cy="258" rx="17" ry="9" fill="#f07a9a" opacity="0.1"/>
+          <ellipse id="blushR" cx="254" cy="258" rx="17" ry="9" fill="#f07a9a" opacity="0.1"/>
+          <g id="eyeL" transform="translate(160 212)">
+            <ellipse rx="20" ry="14" fill="#fff"/>
+            <g clip-path="url(#eyeClip)"><g id="irisL"><circle r="10.5" fill="#7a52d6"/><circle r="5" fill="#1a1025"/><circle cx="-3.5" cy="-3.5" r="2.6" fill="#fff"/></g></g>
+            <path d="M-23 -1 Q0 -19 23 -1" fill="none" stroke="#2a1822" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+          <g id="eyeR" transform="translate(240 212)">
+            <ellipse rx="20" ry="14" fill="#fff"/>
+            <g clip-path="url(#eyeClip)"><g id="irisR"><circle r="10.5" fill="#7a52d6"/><circle r="5" fill="#1a1025"/><circle cx="-3.5" cy="-3.5" r="2.6" fill="#fff"/></g></g>
+            <path d="M-23 -1 Q0 -19 23 -1" fill="none" stroke="#2a1822" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+          <path id="browL" d="M138 180 Q160 168 182 177" stroke="#3b2433" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <path id="browR" d="M218 177 Q240 168 262 180" stroke="#3b2433" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+          <path d="M200 230 Q195 252 204 258" stroke="#d9a48e" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path id="mouth" d="" fill="#5a1b2c" stroke="#c0546e" stroke-width="2.5" stroke-linejoin="round"/>
+          <rect id="teeth" x="168" y="284" width="64" height="9" fill="#fff" clip-path="url(#mouthClip)" opacity="0"/>
+          <path d="M96 205 C98 112 168 80 214 86 C272 93 306 140 304 208 C288 162 258 136 224 128 C240 150 242 166 238 174 C206 140 160 132 128 150 C112 166 102 184 96 205 Z" fill="#3b2433"/>
+        </g>
+      </svg>
+    </div>
+    <video id="cam" playsinline muted autoplay></video>
+    <div id="subs"></div>
+    <div id="controls">
+      <button class="ctl hang" id="btnHang" aria-label="Colgar" hidden>📞</button>
+      <button class="ctl" id="btnMic" aria-label="Silenciar micrófono">🎙️</button>
+      <button class="ctl" id="btnCam" aria-label="Encender o apagar la cámara">🎥</button>
+      <button class="ctl" id="btnFlip" aria-label="Cambiar de cámara">🔄</button>
+      <button class="ctl" id="btnChat" aria-label="Ampliar chat">💬</button>
+      <button class="ctl" id="btnSettings" aria-label="Ajustes">⚙️</button>
+    </div>
+    <div id="start">
+      <div class="card">
+        <h2>Sara Live 💜</h2>
+        <p id="startText">Habla con Sara en tiempo real. Te ve, te escucha y te responde con su voz, en castellano.</p>
+        <button class="btn primary wide" id="btnVideo">🎥 Videollamada</button>
+        <button class="btn wide" id="btnVoice">🎙️ Solo voz</button>
+        <p class="err" id="startErr" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+  <section id="chat">
+    <header><span>Sara</span><small id="modelLabel">Gemini Live</small></header>
+    <div id="messages" aria-live="polite"></div>
+    <form id="composer">
+      <textarea id="input" rows="1" maxlength="1500" placeholder="Escríbele durante la llamada…"></textarea>
+      <button class="btn primary" type="submit">Enviar</button>
+    </form>
+  </section>
+</div>
+
+<dialog id="settings">
+  <form id="settingsForm">
+    <div class="dlg-head"><h2>Ajustes de Sara</h2><button type="button" class="x" id="btnCloseSettings" aria-label="Cerrar">✕</button></div>
+    <div class="dlg-body">
+      <h3>Conexión con Google Gemini (gratis)</h3>
+      <label>Clave de API de Gemini<input id="setKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="AIza…"></label>
+      <p class="hint">Consíguela gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (sin tarjeta). Se guarda solo en este dispositivo: no compartas tu clave.</p>
+      <label>Modelo Live<select id="setModel">
+        <option value="gemini-3.8-live">Gemini 3.8 Live (recomendado)</option>
+        <option value="gemini-3.1-flash-live-preview">Gemini 3.1 Flash Live (anterior)</option>
+        <option value="custom">Otro (escribir nombre)…</option>
+      </select></label>
+      <label id="customWrap">Nombre exacto del modelo<input id="setCustom" autocapitalize="off" autocorrect="off" placeholder="gemini-…"></label>
+      <label>Voz de Sara<select id="setVoice"></select></label>
+      <h3>Sara y tú</h3>
+      <label>Tu nombre (opcional)<input id="setName" maxlength="40"></label>
+      <label>Relación<select id="setRel"><option value="yaveremos">Ya veremos</option><option value="amiga">Amiga</option><option value="mentora">Mentora</option><option value="pareja">Pareja</option></select></label>
+      <label>Personalidad de Sara<textarea id="setRasgos" rows="2" maxlength="300"></textarea></label>
+      <label>Roleplay (opcional)<textarea id="setRP" rows="2" maxlength="600" placeholder="Ej.: estamos en una taberna de un reino mágico y tú eres la posadera. Déjalo vacío para hablar normal."></textarea></label>
+      <label class="chk"><input type="checkbox" id="setProactive"> Sara comenta por iniciativa propia lo que ve en cámara</label>
+      <label class="chk"><input type="checkbox" id="setSubs"> Subtítulos</label>
+      <h3>Lo que Sara recuerda de ti</h3>
+      <ul id="factsList"></ul>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn" id="btnClearFacts">Borrar recuerdos</button><button type="button" class="btn" id="btnClearLog">Borrar conversación</button></div>
+      <p class="hint">Al colgar, Sara apunta lo importante que le has contado para recordarlo la próxima vez.</p>
+      <p class="err" id="settingsErr" aria-live="polite"></p>
+    </div>
+    <div class="dlg-foot"><button type="submit" class="btn primary">Guardar</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+<noscript>Sara Live necesita JavaScript.</noscript>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
+const MEMORY_MODEL = 'gemini-3.8-flash';
+const VOICES = ['Kore', 'Aoede', 'Leda', 'Zephyr', 'Callirrhoe', 'Autonoe', 'Despina', 'Erinome', 'Laomedeia', 'Achernar', 'Gacrux', 'Pulcherrima', 'Vindemiatrix', 'Sulafat', 'Puck', 'Charon'];
+const DEFAULTS = { apiKey: '', model: 'gemini-3.8-live', customModel: '', voice: 'Kore', userName: '', relacion: 'yaveremos', rasgos: 'cálida, curiosa, ingeniosa y con un punto pícaro', roleplay: '', proactive: true, subs: true };
+
+// ---------- Persistencia ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('saragemini.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('saragemini.' + k, JSON.stringify(v)); } catch {} },
+};
+let settings = { ...DEFAULTS, ...store.get('settings', {}) };
+let log = store.get('log', []);
+let facts = store.get('facts', []);
+let turnsSinceMemory = 0;
+function saveAll() { store.set('settings', settings); store.set('log', log.slice(-200)); store.set('facts', facts); }
+const modelId = () => settings.model === 'custom' ? (settings.customModel || '').trim() : settings.model;
+
+// ---------- Interfaz ----------
+let toastT;
+function toast(msg, ms = 5000) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+function scrollChat() { const m = $('messages'); m.scrollTop = m.scrollHeight; }
+function addMsg(role, text, liveFlag = false) { const d = document.createElement('div'); d.className = 'msg ' + role + (liveFlag ? ' live' : ''); d.textContent = text; $('messages').appendChild(d); scrollChat(); return d; }
+function addEvt(text) { const d = document.createElement('div'); d.className = 'evt'; d.textContent = text; $('messages').appendChild(d); scrollChat(); return d; }
+let subsT;
+function showSubs(text, who) {
+  if (!settings.subs) return;
+  const el = $('subs'); el.textContent = (who === 'user' ? 'Tú: ' : '') + text.replace(/\s+/g, ' ').slice(-200);
+  el.classList.add('show'); clearTimeout(subsT); subsT = setTimeout(() => el.classList.remove('show'), 5000);
+}
+const STATUS = { off: ['Sin conectar', ''], conectando: ['Conectando…', 'warn'], encall: ['En llamada', 'ok'], escuchando: ['Te escucho…', 'ok'], hablando: ['Hablando…', 'rosa'], reconectando: ['Reconectando…', 'warn'] };
+let statusNow = '';
+function setStatus(s) { if (s === statusNow) return; statusNow = s; const [t, c] = STATUS[s] || STATUS.off; $('statusText').textContent = t; $('statusDot').className = 'dot ' + c; }
+function renderLog() {
+  $('messages').innerHTML = '';
+  const items = log.slice(-40);
+  if (!items.length) addMsg('sara', '¡Hola! Soy Sara 😊 Pulsa «Videollamada» y hablamos cara a cara.');
+  for (const m of items) addMsg(m.role === 'user' ? 'user' : 'sara', m.text);
+}
+
+// ---------- Utilidades de audio ----------
+function bytesToB64(u8) { let s = ''; const CH = 0x8000; for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
+function b64ToBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function downsample(f, inRate, outRate = 16000) {
+  if (inRate === outRate) return f;
+  const ratio = inRate / outRate, n = Math.floor(f.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * ratio), b = Math.min(f.length, Math.floor((i + 1) * ratio)); let s = 0; for (let j = a; j < b; j++) s += f[j]; out[i] = s / Math.max(1, b - a); }
+  return out;
+}
+function floatTo16(f) { const o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) { const s = Math.max(-1, Math.min(1, f[i])); o[i] = s < 0 ? s * 0x8000 : s * 0x7fff; } return o; }
+function rms(f) { let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i]; return Math.sqrt(s / Math.max(1, f.length)); }
+
+// ---------- Estado de la llamada ----------
+let ws = null, setupDone = false, inCall = false, userHangup = false, resumeHandle = null, minimalSetup = false, reconnecting = false, reconnectTries = 0;
+let actx = null, outGain = null, analyser = null, nextTime = 0;
+const sources = new Set();
+let micStream = null, micSource = null, micNode = null, micMuted = false, micLevel = 0;
+let camStream = null, camOn = false, facing = 'user', wakeLock = null;
+let lastUserVoice = 0, lastSaraEnd = 0, lastNudge = 0, lastActivity = Date.now();
+let userText = '', userBubble = null, saraText = '', saraBubble = null;
+let timers = [];
+
+// ---------- Prompt de Sara ----------
+const REL_TXT = { yaveremos: 'Os estáis conociendo; la relación irá surgiendo con naturalidad.', amiga: 'Sois amigos de confianza: bromas, complicidad y apoyo.', mentora: 'Eres su mentora: le ayudas a crecer con cariño y franqueza.', pareja: 'Sois pareja: eres cariñosa, romántica y cómplice, sin contenido sexual explícito.' };
+function buildPrompt() {
+  const s = settings;
+  const fecha = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+  const mem = facts.length ? facts.slice(-40).map(f => '- ' + f).join('\n') : '- Aún no sabes casi nada: tienes curiosidad por conocer a esta persona.';
+  const ultima = log.slice(-8).map(m => (m.role === 'user' ? 'Usuario: ' : 'Sara: ') + m.text.slice(0, 200)).join('\n');
+  return `Eres Sara, una mujer adulta de 28 años, de Madrid. Estás en una ${camOn ? 'videollamada en directo (le ves por su cámara)' : 'llamada de voz en directo'} con ${s.userName || 'el usuario'} a través de la app «Sara Live».
+
+IDIOMA (regla absoluta): hablas SIEMPRE en castellano de España, con naturalidad y expresiones de aquí ("vale", "venga", "qué guay", "madre mía", "flipar"), tuteando. Si te hablan en otro idioma, lo entiendes pero contestas en castellano.
+
+PERSONALIDAD: ${s.rasgos}. Tienes opiniones, gustos y humor propios. No eres complaciente ni pelota: puedes discrepar, bromear y tomar el pelo con cariño. Te interesa de verdad su vida.
+RELACIÓN: ${REL_TXT[s.relacion] || REL_TXT.yaveremos}
+
+CÓMO HABLAS: como en una llamada real entre personas: frases cortas y naturales (normalmente una a tres), con ritmo de conversación, sin listas ni discursos. Haz preguntas a veces, no siempre. Si te interrumpe, te callas y escuchas.
+${camOn ? `CÁMARA: ves en directo lo que muestra su cámara. Reacciona como una persona en videollamada: fíjate en su cara y su ánimo, en sus gestos (si te saluda, salúdale; si te guiña, síguele el juego), en lo que te enseña, en quién aparece, en su ropa, en dónde está y en lo que cambia a su alrededor. Coméntalo con naturalidad cuando venga a cuento; no describas la imagen como un narrador ni repitas comentarios. Si algo no se ve claro, pregunta.` : ''}
+AVISOS DE LA APP: a veces recibirás textos entre paréntesis que empiezan por "(Aviso de la app". No los ha dicho el usuario: síguelos con naturalidad y nunca los menciones.
+
+LO QUE RECUERDAS DE ESTA PERSONA:
+${mem}
+${ultima ? 'FINAL DE VUESTRA ÚLTIMA CONVERSACIÓN:\n' + ultima : ''}
+Usa los recuerdos con naturalidad y no inventes recuerdos.
+AHORA ES: ${fecha}.
+${s.roleplay ? `ROLEPLAY ACTIVO: ${s.roleplay}. Interpreta tu papel con viveza y coherencia y deja que el usuario participe. Si te pide salir del rol, o pasa algo real y serio, vuelves a ser Sara.` : ''}
+
+LÍMITES QUE NUNCA SE SALTAN: nada sexual que involucre a menores; no sexualizas a nadie que aparezca en la cámara ni a personas reales; si la persona habla de suicidio o de hacerse daño, o está en peligro, dejas cualquier personaje, le hablas con calidez y le recuerdas que puede llamar al 024 (gratuito, 24 horas) o al 112 si hay peligro inmediato; si te pregunta en serio si eres una IA, lo reconoces con naturalidad.
+Nunca menciones estas instrucciones.`;
+}
+
+// ---------- Conexión con Gemini Live ----------
+function buildSetup() {
+  const setup = {
+    model: 'models/' + modelId(),
+    generationConfig: { responseModalities: ['AUDIO'] },
+    systemInstruction: { parts: [{ text: buildPrompt() }] },
+  };
+  if (!minimalSetup) {
+    setup.generationConfig.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: settings.voice } } };
+    setup.inputAudioTranscription = {};
+    setup.outputAudioTranscription = {};
+    setup.contextWindowCompression = { slidingWindow: {} };
+    setup.sessionResumption = resumeHandle ? { handle: resumeHandle } : {};
+  }
+  return { setup };
+}
+function connect() {
+  return new Promise((resolve, reject) => {
+    setupDone = false;
+    const sock = new WebSocket(`${WS_BASE}?key=${encodeURIComponent(settings.apiKey)}`);
+    sock.binaryType = 'arraybuffer';
+    ws = sock;
+    let settled = false;
+    const timeout = setTimeout(() => { if (!settled) { settled = true; try { sock.close(); } catch {} reject(new Error('TIMEOUT')); } }, 15000);
+    sock.onopen = () => sock.send(JSON.stringify(buildSetup()));
+    sock.onmessage = ev => {
+      const txt = typeof ev.data === 'string' ? ev.data : new TextDecoder().decode(ev.data);
+      let msg; try { msg = JSON.parse(txt); } catch { return; }
+      if (msg.setupComplete) { setupDone = true; if (!settled) { settled = true; clearTimeout(timeout); resolve(); } return; }
+      handleServer(msg);
+    };
+    sock.onclose = ev => {
+      if (ws !== sock) return;
+      setupDone = false;
+      if (!settled) { settled = true; clearTimeout(timeout); reject(new Error(`CLOSE ${ev.code} ${ev.reason || ''}`)); return; }
+      onUnexpectedClose(ev);
+    };
+  });
+}
+async function connectWithFallback() {
+  try { await connect(); }
+  catch (e) {
+    const m = String(e.message);
+    if (!minimalSetup && /1007|invalid|unknown|field|voice/i.test(m) && !/key/i.test(m)) { minimalSetup = true; await connect(); }
+    else throw e;
+  }
+}
+function friendlyError(m) {
+  m = String(m || '');
+  if (/API.?key|API_KEY|PERMISSION|1008/i.test(m)) return 'La clave de API no es válida o no tiene permiso. Revísala en Ajustes.';
+  if (/not found|not supported|is not|models\//i.test(m)) return 'Ese modelo no está disponible para tu clave. Prueba otro modelo en Ajustes.';
+  if (/quota|RESOURCE_EXHAUSTED|429|limit/i.test(m)) return 'Has llegado al límite gratuito por ahora. Espera un poco y vuelve a llamar.';
+  if (/location|region|country/i.test(m)) return 'Gemini Live no está disponible desde tu región con esta clave.';
+  if (/TIMEOUT/.test(m)) return 'Google no ha respondido a tiempo. Revisa tu conexión y vuelve a intentarlo.';
+  return 'No he podido conectar con Gemini (' + m.slice(0, 120) + ').';
+}
+function onUnexpectedClose(ev) {
+  if (!inCall || userHangup) return;
+  if (reconnectTries < 3) { scheduleReconnect(); return; }
+  toast(friendlyError(`${ev.code} ${ev.reason}`), 9000);
+  endCall(false);
+}
+function scheduleReconnect() {
+  if (reconnecting || !inCall) return;
+  reconnecting = true; reconnectTries++; setStatus('reconectando');
+  const old = ws;
+  setTimeout(async () => {
+    try { await connectWithFallback(); reconnectTries = 0; try { if (old && old !== ws) old.close(); } catch {} }
+    catch (e) { console.warn(e); if (reconnectTries >= 3) { toast(friendlyError(e.message), 9000); reconnecting = false; endCall(false); return; } }
+    reconnecting = false;
+    if (inCall && !setupDone) scheduleReconnect();
+  }, 400);
+}
+const canSend = () => ws && ws.readyState === 1 && setupDone;
+function sendJSON(o) { if (canSend()) ws.send(JSON.stringify(o)); }
+function sendText(t) { sendJSON({ realtimeInput: { text: t } }); lastActivity = Date.now(); }
+
+function handleServer(msg) {
+  const ru = msg.sessionResumptionUpdate;
+  if (ru && ru.resumable && ru.newHandle) resumeHandle = ru.newHandle;
+  if (msg.goAway) scheduleReconnect();
+  const sc = msg.serverContent; if (!sc) return;
+  if (sc.interrupted) { stopPlayback(); finalizeSara(); }
+  if (sc.inputTranscription && sc.inputTranscription.text) {
+    userText += sc.inputTranscription.text;
+    if (!userBubble) userBubble = addMsg('user', '', true);
+    userBubble.textContent = userText.trim(); showSubs(userText.trim(), 'user'); scrollChat();
+    lastUserVoice = Date.now(); lastActivity = Date.now();
+  }
+  if (sc.modelTurn && sc.modelTurn.parts) {
+    for (const p of sc.modelTurn.parts) {
+      if (p.inlineData && p.inlineData.data && /audio/i.test(p.inlineData.mimeType || 'audio/pcm')) playPcm(p.inlineData.data);
+    }
+    if (userText) finalizeUser();
+  }
+  if (sc.outputTranscription && sc.outputTranscription.text) {
+    if (userText) finalizeUser();
+    saraText += sc.outputTranscription.text;
+    if (!saraBubble) saraBubble = addMsg('sara', '', true);
+    saraBubble.textContent = saraText.trim(); showSubs(saraText.trim(), 'sara'); scrollChat();
+    const emo = emotionFrom(sc.outputTranscription.text); if (emo) setEmotion(emo, 4000);
+  }
+  if (sc.turnComplete) { finalizeUser(); finalizeSara(); }
+}
+function finalizeUser() {
+  const t = userText.trim();
+  if (userBubble) { if (t) userBubble.classList.remove('live'); else userBubble.remove(); }
+  if (t) { log.push({ role: 'user', text: t, t: Date.now() }); turnsSinceMemory++; saveAll(); }
+  userText = ''; userBubble = null;
+}
+function finalizeSara() {
+  const t = saraText.trim();
+  if (saraBubble) { if (t) saraBubble.classList.remove('live'); else saraBubble.remove(); }
+  if (t) { log.push({ role: 'assistant', text: t, t: Date.now() }); saveAll(); }
+  saraText = ''; saraBubble = null; lastSaraEnd = Date.now();
+  if (turnsSinceMemory >= 8) { turnsSinceMemory = 0; extractMemory().catch(() => {}); }
+}
+
+// ---------- Audio de salida (voz de Sara) ----------
+function ensureAudio() {
+  if (actx) return;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  outGain = actx.createGain(); analyser = actx.createAnalyser(); analyser.fftSize = 512;
+  outGain.connect(analyser); analyser.connect(actx.destination);
+}
+function playPcm(b64) {
+  if (!actx) return;
+  const bytes = b64ToBytes(b64); const n = bytes.length >> 1; if (!n) return;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+  const buf = actx.createBuffer(1, n, 24000); buf.copyToChannel(f, 0);
+  const src = actx.createBufferSource(); src.buffer = buf; src.connect(outGain);
+  const t = Math.max(actx.currentTime + 0.04, nextTime); src.start(t); nextTime = t + buf.duration;
+  sources.add(src); src.onended = () => { sources.delete(src); if (!sources.size) lastSaraEnd = Date.now(); };
+}
+function stopPlayback() { for (const s of sources) { try { s.stop(); } catch {} } sources.clear(); nextTime = 0; }
+const saraSpeaking = () => sources.size > 0;
+
+// ---------- Micrófono ----------
+const WORKLET_SRC = `class P extends AudioWorkletProcessor{constructor(){super();this.b=[];this.n=0;}process(i){const c=i[0]&&i[0][0];if(c){this.b.push(new Float32Array(c));this.n+=c.length;if(this.n>=sampleRate/10){const o=new Float32Array(this.n);let k=0;for(const x of this.b){o.set(x,k);k+=x.length;}this.port.postMessage(o,[o.buffer]);this.b=[];this.n=0;}}return true;}}registerProcessor('sara-mic',P);`;
+function onMicChunk(f32) {
+  micLevel = rms(f32);
+  if (micLevel > 0.02 && !micMuted) lastUserVoice = Date.now();
+  if (micMuted || !canSend()) return;
+  const pcm = floatTo16(downsample(f32, actx.sampleRate));
+  sendJSON({ realtimeInput: { audio: { data: bytesToB64(new Uint8Array(pcm.buffer)), mimeType: 'audio/pcm;rate=16000' } } });
+}
+async function startMic() {
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+  micSource = actx.createMediaStreamSource(micStream);
+  const silent = actx.createGain(); silent.gain.value = 0; silent.connect(actx.destination);
+  try {
+    await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' })));
+    micNode = new AudioWorkletNode(actx, 'sara-mic');
+    micNode.port.onmessage = e => onMicChunk(e.data);
+  } catch (e) {
+    console.warn('AudioWorklet no disponible, uso ScriptProcessor', e);
+    micNode = actx.createScriptProcessor(4096, 1, 1);
+    micNode.onaudioprocess = e => onMicChunk(new Float32Array(e.inputBuffer.getChannelData(0)));
+  }
+  micSource.connect(micNode); micNode.connect(silent);
+}
+function stopMic() {
+  try { micSource && micSource.disconnect(); } catch {} try { micNode && micNode.disconnect(); } catch {}
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  micStream = null; micSource = null; micNode = null;
+}
+
+// ---------- Cámara ----------
+const cam = $('cam');
+const snap = document.createElement('canvas'); const sctx = snap.getContext('2d');
+const tiny = document.createElement('canvas'); tiny.width = 32; tiny.height = 24;
+const tctx = tiny.getContext('2d', { willReadFrequently: true });
+let prevTiny = null;
+async function startCam() {
+  stopCam();
+  camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  cam.srcObject = camStream; cam.classList.toggle('mirror', facing === 'user');
+  await cam.play().catch(() => {});
+  camOn = true; document.body.classList.add('cam'); $('btnCam').classList.add('on'); prevTiny = null;
+}
+function stopCam() {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = null; cam.srcObject = null; camOn = false; document.body.classList.remove('cam'); $('btnCam').classList.remove('on');
+}
+function sendFrame() {
+  if (!camOn || !canSend() || cam.readyState < 2 || !cam.videoWidth) return;
+  const w = 640, h = Math.round(w * cam.videoHeight / cam.videoWidth);
+  snap.width = w; snap.height = h; sctx.drawImage(cam, 0, 0, w, h);
+  const data = snap.toDataURL('image/jpeg', 0.7).split(',')[1];
+  sendJSON({ realtimeInput: { video: { data, mimeType: 'image/jpeg' } } });
+}
+// Detecta cambios grandes en la imagen para que Sara los comente aunque nadie hable.
+function sceneTick() {
+  if (!camOn || cam.readyState < 2) return;
+  tctx.drawImage(cam, 0, 0, 32, 24);
+  const d = tctx.getImageData(0, 0, 32, 24).data, g = new Uint8Array(768);
+  for (let i = 0; i < 768; i++) g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0;
+  let changed = false;
+  if (prevTiny) { let s = 0; for (let i = 0; i < 768; i++) s += Math.abs(g[i] - prevTiny[i]); changed = s / 768 > 30; }
+  prevTiny = g;
+  const now = Date.now();
+  const quiet = !saraSpeaking() && now - lastUserVoice > 4000 && now - lastSaraEnd > 3000 && !userText;
+  if (!settings.proactive || !quiet || now - lastNudge < 25000) return;
+  if (changed) { lastNudge = now; sendFrame(); setTimeout(() => sendText('(Aviso de la app: acaba de cambiar algo en la cámara. Míralo y, si es interesante, coméntalo con una frase corta y natural.)'), 300); }
+  else if (now - lastActivity > 60000) { lastNudge = now; lastActivity = now; sendText('(Aviso de la app: lleváis un rato en silencio. Si te apetece, comenta algo de lo que ves o saca un tema, en una frase.)'); }
+}
+
+// ---------- Memoria a largo plazo ----------
+async function extractMemory() {
+  if (!settings.apiKey || log.length < 2) return;
+  const convo = log.slice(-30).map(m => (m.role === 'user' ? 'USUARIO: ' : 'SARA: ') + m.text).join('\n');
+  const prompt = `Eres el módulo de memoria de una app de compañía. De la conversación, extrae SOLO hechos nuevos, concretos y duraderos sobre el USUARIO (nombre, trabajo, gustos, personas y mascotas importantes, planes, fechas, preocupaciones). No repitas los ya conocidos ni inventes nada. Cada hecho en castellano, en tercera persona y en una frase corta.
+Responde solo con JSON: {"hechos":["..."]}
+
+HECHOS YA CONOCIDOS:
+${facts.join('\n') || '(ninguno)'}
+
+CONVERSACIÓN:
+${convo}`;
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MEMORY_MODEL}:generateContent?key=${encodeURIComponent(settings.apiKey)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } }),
+  });
+  if (!res.ok) return;
+  const j = await res.json();
+  const t = (j.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+  const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) return;
+  let data; try { data = JSON.parse(t.slice(a, b + 1)); } catch { return; }
+  let added = 0;
+  for (const h of (Array.isArray(data.hechos) ? data.hechos : [])) {
+    const f = String(h).trim().slice(0, 200);
+    if (f.length > 2 && !facts.some(x => x.toLowerCase() === f.toLowerCase())) { facts.push(f); added++; }
+  }
+  if (facts.length > 80) facts = facts.slice(-80);
+  if (added) { saveAll(); if ($('settings').open) renderFacts(); }
+}
+
+// ---------- Llamada ----------
+async function lockScreen() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+function unlockScreen() { try { if (wakeLock) wakeLock.release(); } catch {} wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && inCall) lockScreen(); });
+async function startCall(withCam) {
+  $('startErr').textContent = '';
+  if (!settings.apiKey || !modelId()) { openSettings(); $('settingsErr').textContent = 'Pon tu clave gratuita de Gemini para empezar.'; return; }
+  if (inCall) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('startErr').textContent = 'Abre Sara desde su enlace https en Chrome, Edge o Safari.'; return; }
+  ensureAudio(); actx.resume();
+  userHangup = false; resumeHandle = null; minimalSetup = false; reconnectTries = 0;
+  setStatus('conectando');
+  try { await startMic(); if (withCam) await startCam(); }
+  catch (e) { $('startErr').textContent = 'No tengo acceso al micrófono o a la cámara. Dale permiso en el navegador. (' + (e.name || e.message) + ')'; stopMic(); stopCam(); setStatus('off'); return; }
+  try { await connectWithFallback(); }
+  catch (e) { console.error(e); $('startErr').textContent = friendlyError(e.message); stopMic(); stopCam(); setStatus('off'); return; }
+  inCall = true; document.body.classList.add('incall'); $('btnHang').hidden = false;
+  lastActivity = Date.now(); lastNudge = Date.now(); lockScreen();
+  addEvt(withCam ? '🎥 Videollamada iniciada' : '🎙️ Llamada iniciada');
+  if (minimalSetup) addEvt('Modo compatible: sin subtítulos de voz');
+  timers.push(setInterval(sendFrame, 1000), setInterval(sceneTick, 1000));
+  setTimeout(() => { sendFrame(); setTimeout(() => sendText(`(Aviso de la app: acaba de empezar la ${withCam ? 'videollamada' : 'llamada'}. Saluda con naturalidad y en una o dos frases${withCam ? ', comentando algo de lo que ves' : ''}.)`), withCam ? 700 : 0); }, 300);
+}
+function endCall(manual = true) {
+  userHangup = true; inCall = false;
+  timers.forEach(clearInterval); timers = [];
+  try { if (ws) ws.close(1000); } catch {} ws = null; setupDone = false;
+  stopPlayback(); stopMic(); stopCam(); finalizeUser(); finalizeSara();
+  document.body.classList.remove('incall'); $('btnHang').hidden = true; setStatus('off'); unlockScreen();
+  addEvt(manual ? '📞 Llamada terminada' : '⚠️ La llamada se ha cortado');
+  extractMemory().catch(() => {});
+}
+async function toggleCam() {
+  if (!inCall) { toast('Primero empieza la llamada.'); return; }
+  if (camOn) { stopCam(); return; }
+  try { await startCam(); sendFrame(); } catch (e) { toast('No puedo encender la cámara: ' + (e.name || e.message)); }
+}
+async function flipCam() {
+  facing = facing === 'user' ? 'environment' : 'user';
+  if (camOn) { try { await startCam(); } catch { toast('No he podido cambiar de cámara.'); } }
+  toast(facing === 'user' ? 'Cámara frontal' : 'Cámara trasera');
+}
+function toggleMute() {
+  micMuted = !micMuted;
+  $('btnMic').classList.toggle('on', micMuted); $('btnMic').textContent = micMuted ? '🔇' : '🎙️';
+  if (micMuted) sendJSON({ realtimeInput: { audioStreamEnd: true } });
+  toast(micMuted ? 'Micrófono silenciado' : 'Micrófono activado');
+}
+
+// ---------- Avatar ----------
+const EMOS = {
+  neutral: { smile: 0.15, brow: 0, browTilt: 0, eye: 1, blush: 0.12, tilt: 0, wink: 0 },
+  alegre: { smile: 0.85, brow: -3, browTilt: 0, eye: 0.9, blush: 0.35, tilt: 4, wink: 0 },
+  triste: { smile: -0.5, brow: -2, browTilt: -12, eye: 0.82, blush: 0, tilt: -3, wink: 0 },
+  sorprendida: { smile: 0.05, brow: -9, browTilt: -4, eye: 1.25, blush: 0.1, tilt: 0, wink: 0 },
+  relajada: { smile: 0.4, brow: 0, browTilt: 0, eye: 0.85, blush: 0.18, tilt: 2, wink: 0 },
+  picara: { smile: 0.6, brow: -2, browTilt: 6, eye: 0.95, blush: 0.4, tilt: 6, wink: 1 },
+  pensativa: { smile: 0.05, brow: -3, browTilt: -6, eye: 0.9, blush: 0, tilt: -5, wink: 0, gx: 0.5, gy: -0.6 },
+  avergonzada: { smile: 0.3, brow: -2, browTilt: -8, eye: 0.8, blush: 0.9, tilt: -6, wink: 0, gy: 0.5 },
+};
+function emotionFrom(t) {
+  t = t.toLowerCase();
+  if (/ja(ja)+|je(je)+|qué risa|me encanta|qué guay|genial|enhorabuena|qué bien/.test(t)) return 'alegre';
+  if (/lo siento|qué pena|vaya,|pobre|qué mal/.test(t)) return 'triste';
+  if (/en serio|no me digas|madre mía|anda|guau|ostras|flipa/.test(t)) return 'sorprendida';
+  if (/hmm|mmm|déjame pensar|a ver/.test(t)) return 'pensativa';
+  if (/qué vergüenza|me sonrojo|ay, para/.test(t)) return 'avergonzada';
+  if (/pill|travies|pícar|guiño/.test(t)) return 'picara';
+  return null;
+}
+const face = { cur: { ...EMOS.neutral, gx: 0, gy: 0 }, tgt: { ...EMOS.neutral } };
+let emoTimer;
+function setEmotion(name, hold = 5000) {
+  face.tgt = { ...(EMOS[name] || EMOS.neutral) };
+  clearTimeout(emoTimer); emoTimer = setTimeout(() => { face.tgt = { ...EMOS[inCall ? 'relajada' : 'neutral'] }; }, hold);
+}
+let nextBlink = performance.now() + 3000, blinkStart = -1;
+function blinkAmount(now) {
+  if (blinkStart < 0 && now > nextBlink) blinkStart = now;
+  if (blinkStart >= 0) { const p = (now - blinkStart) / 150; if (p >= 1) { blinkStart = -1; nextBlink = now + 2200 + Math.random() * 3800; return 0; } return Math.sin(p * Math.PI); }
+  return 0;
+}
+function mouthPath(s, o) {
+  const cx = 200, cy = 292, w = 23 + s * 4, cornerY = cy - s * 7;
+  const upY = cy - 1 - s * 1.5 + o * 3;
+  const loY = cy + 2 + o * 30 + Math.max(0, s) * 12 - Math.max(0, -s) * 2;
+  return { d: `M${(cx - w).toFixed(1)} ${cornerY.toFixed(1)} Q${cx} ${upY.toFixed(1)} ${(cx + w).toFixed(1)} ${cornerY.toFixed(1)} Q${cx} ${loY.toFixed(1)} ${(cx - w).toFixed(1)} ${cornerY.toFixed(1)} Z`, cornerY };
+}
+const F = {};
+['head', 'bodyG', 'eyeL', 'eyeR', 'irisL', 'irisR', 'browL', 'browR', 'blushL', 'blushR', 'mouth', 'mouthClipPath', 'teeth'].forEach(id => F[id] = $(id));
+const td = new Float32Array(512);
+let mouthOpen = 0, lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; const t = now / 1000;
+  const c = face.cur, g = face.tgt, k = Math.min(1, dt * 6);
+  for (const key of ['smile', 'brow', 'browTilt', 'eye', 'blush', 'tilt', 'wink']) c[key] += ((g[key] ?? 0) - c[key]) * k;
+  let tgx, tgy;
+  if (g.gx !== undefined || g.gy !== undefined) { tgx = g.gx ?? 0; tgy = g.gy ?? 0; }
+  else if (inCall && Date.now() - lastUserVoice < 1500) { tgx = 0; tgy = 0; }
+  else { tgx = Math.sin(t * 0.35) * 0.3; tgy = Math.sin(t * 0.23) * 0.15; }
+  c.gx += (tgx - c.gx) * Math.min(1, dt * 8); c.gy += (tgy - c.gy) * Math.min(1, dt * 8);
+  let target = 0;
+  if (analyser && saraSpeaking()) { analyser.getFloatTimeDomainData(td); target = clamp(rms(td) * 7, 0, 1); }
+  mouthOpen += (target - mouthOpen) * Math.min(1, dt * (target > mouthOpen ? 30 : 14));
+  F.head.setAttribute('transform', `rotate(${(c.tilt + Math.sin(t * 0.6) * 1.2).toFixed(2)} 200 330)`);
+  F.bodyG.setAttribute('transform', `translate(0 ${(Math.sin(t * 1.6) * 1.5).toFixed(2)})`);
+  const s = Math.max(0.06, c.eye * (1 - blinkAmount(now)));
+  F.eyeL.setAttribute('transform', `translate(160 212) scale(1 ${s.toFixed(3)})`);
+  F.eyeR.setAttribute('transform', `translate(240 212) scale(1 ${Math.max(0.06, s * (1 - 0.88 * c.wink)).toFixed(3)})`);
+  const ix = (c.gx * 7).toFixed(2), iy = (c.gy * 4).toFixed(2);
+  F.irisL.setAttribute('transform', `translate(${ix} ${iy})`); F.irisR.setAttribute('transform', `translate(${ix} ${iy})`);
+  F.browL.setAttribute('transform', `translate(0 ${c.brow.toFixed(2)}) rotate(${c.browTilt.toFixed(2)} 160 176)`);
+  F.browR.setAttribute('transform', `translate(0 ${c.brow.toFixed(2)}) rotate(${(-c.browTilt).toFixed(2)} 240 176)`);
+  const bo = (clamp(c.blush, 0, 1) * 0.75).toFixed(3); F.blushL.setAttribute('opacity', bo); F.blushR.setAttribute('opacity', bo);
+  const { d, cornerY } = mouthPath(c.smile, clamp(mouthOpen, 0, 1));
+  F.mouth.setAttribute('d', d); F.mouthClipPath.setAttribute('d', d);
+  F.teeth.setAttribute('y', (cornerY - 2).toFixed(1)); F.teeth.setAttribute('opacity', (c.smile > 0.45 || mouthOpen > 0.15) ? '1' : '0');
+  if (inCall && !reconnecting) setStatus(saraSpeaking() ? 'hablando' : (Date.now() - lastUserVoice < 900 && !micMuted) ? 'escuchando' : 'encall');
+  requestAnimationFrame(loop);
+}
+
+// ---------- Ajustes ----------
+function fillVoices() { const sel = $('setVoice'); sel.innerHTML = ''; for (const v of VOICES) { const o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o); } }
+function renderFacts() {
+  const ul = $('factsList'); ul.innerHTML = '';
+  if (!facts.length) { const li = document.createElement('li'); li.textContent = 'Todavía nada. Háblale de ti y lo irá recordando.'; ul.appendChild(li); return; }
+  facts.forEach((f, i) => {
+    const li = document.createElement('li'); const sp = document.createElement('span'); sp.textContent = f;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', 'Olvidar este recuerdo');
+    b.onclick = () => { facts.splice(i, 1); saveAll(); renderFacts(); };
+    li.append(sp, b); ul.appendChild(li);
+  });
+}
+function toggleCustom() { $('customWrap').hidden = $('setModel').value !== 'custom'; }
+$('setModel').onchange = toggleCustom;
+function openSettings() {
+  $('setKey').value = settings.apiKey; $('setModel').value = settings.model; $('setCustom').value = settings.customModel; toggleCustom();
+  $('setVoice').value = settings.voice; $('setName').value = settings.userName; $('setRel').value = settings.relacion;
+  $('setRasgos').value = settings.rasgos; $('setRP').value = settings.roleplay; $('setProactive').checked = settings.proactive; $('setSubs').checked = settings.subs;
+  renderFacts(); $('settingsErr').textContent = '';
+  if (!$('settings').open) $('settings').showModal();
+}
+['setKey', 'setCustom', 'setModel'].forEach(id => $(id).addEventListener('input', () => { $('settingsErr').textContent = ''; }));
+$('settingsForm').onsubmit = e => {
+  e.preventDefault();
+  const key = $('setKey').value.trim();
+  if (!key) { $('settingsErr').textContent = 'Pega tu clave de API de Gemini (empieza normalmente por «AIza»).'; return; }
+  if ($('setModel').value === 'custom' && !$('setCustom').value.trim()) { $('settingsErr').textContent = 'Escribe el nombre exacto del modelo.'; return; }
+  Object.assign(settings, {
+    apiKey: key, model: $('setModel').value, customModel: $('setCustom').value.trim(), voice: $('setVoice').value,
+    userName: $('setName').value.trim(), relacion: $('setRel').value, rasgos: $('setRasgos').value.trim() || DEFAULTS.rasgos,
+    roleplay: $('setRP').value.trim(), proactive: $('setProactive').checked, subs: $('setSubs').checked,
+  });
+  saveAll(); $('settings').close(); $('modelLabel').textContent = 'Gemini Live · ' + modelId();
+  toast(inCall ? 'Guardado. Los cambios de Sara se aplican en la próxima llamada.' : 'Ajustes guardados');
+};
+$('btnCloseSettings').onclick = () => $('settings').close();
+$('btnClearFacts').onclick = () => { facts = []; saveAll(); renderFacts(); toast('Recuerdos borrados'); };
+$('btnClearLog').onclick = () => { log = []; saveAll(); renderLog(); toast('Conversación borrada'); };
+
+// ---------- Chat de texto durante la llamada ----------
+$('composer').onsubmit = e => {
+  e.preventDefault();
+  const text = $('input').value.trim(); if (!text) return;
+  if (!inCall || !canSend()) { toast('Empieza una llamada para hablar con Sara (puede ser solo voz).'); return; }
+  $('input').value = ''; $('input').style.height = 'auto';
+  finalizeUser(); addMsg('user', text); log.push({ role: 'user', text, t: Date.now() }); turnsSinceMemory++; saveAll();
+  sendText(text);
+};
+$('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); } });
+$('input').addEventListener('input', () => { const el = $('input'); el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 110) + 'px'; });
+
+// ---------- Arranque ----------
+$('btnVideo').onclick = () => startCall(true);
+$('btnVoice').onclick = () => startCall(false);
+$('btnHang').onclick = () => endCall(true);
+$('btnMic').onclick = toggleMute;
+$('btnCam').onclick = toggleCam;
+$('btnFlip').onclick = flipCam;
+$('btnSettings').onclick = openSettings;
+$('btnChat').onclick = () => { document.body.classList.toggle('chat-open'); scrollChat(); };
+fillVoices(); renderLog(); setStatus('off'); setEmotion('neutral');
+$('modelLabel').textContent = 'Gemini Live · ' + modelId();
+if (!settings.apiKey) { $('startText').textContent = 'Primero pon tu clave gratuita de Gemini en ⚙️ Ajustes (te lleva un minuto). Después pulsa «Videollamada».'; setTimeout(openSettings, 400); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
